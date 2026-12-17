@@ -1,41 +1,62 @@
 # XTRIO website (xtrio.co.uk)
 
-One-page business site for XTRIO, web & app development. Built with [Vite](https://vite.dev) as plain HTML, CSS and JS.
+Business site for XTRIO, web & app development, with a plans page and a password-protected admin at `/admin` for editing plans and prices.
+
+- Front end: [Vite](https://vite.dev), plain HTML/CSS/JS (`index.html`, `admin.html`, `src/`)
+- Server: Express (`server.js`) serves the built site and the plans API
+- Plans storage: MySQL when `DB_HOST` is set, otherwise `data/plans.json`
 
 ## Run locally
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # outputs static files to ./dist
-npm run preview  # serve the built site
+npm run preview                 # build, then serve on http://localhost:3000
+# or, while editing:
+ADMIN_PASSWORD=test npm run dev:server   # API on :3000
+npm run dev                              # site on :5173, /api proxied to :3000
 ```
 
 ## Deploy on Hostinger (Node.js web app, Import Git repository)
 
 | Setting | Value |
 | --- | --- |
-| Framework preset | Vite |
+| Framework preset | Express (or "Other") |
 | Branch | `main` |
-| Node version | 20 or 22 |
-| Root directory | `./` |
+| Node version | 22 (20.19+ works) |
 | Install command | `npm install` |
 | Build command | `npm run build` |
-| Output directory | `dist` |
-| Environment variables | none |
+| Entry file / start | `server.js` (`npm start`) |
+
+Environment variables:
+
+| Name | What it's for |
+| --- | --- |
+| `ADMIN_PASSWORD` | Password for `/admin`. Use a long, unique one. Admin is disabled until it's set. |
+| `SESSION_SECRET` | Optional. Any long random string; signs the admin login cookie. |
+| `DB_HOST` | `127.0.0.1` (Hostinger MySQL from the app) |
+| `DB_PORT` | `3306` |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | From the MySQL database you create in hPanel |
+
+Without the `DB_*` variables, plans are saved to `data/plans.json` on the server, which a redeploy can wipe. Create a MySQL database in hPanel and add the variables so plan changes are kept. The `plans` table is created and filled with the starting plans automatically on first run.
 
 Every push to `main` redeploys the site.
 
+## Editing plans
+
+Go to `https://xtrio.co.uk/admin`, log in with `ADMIN_PASSWORD`, and click a plan to edit its name, badge, price, price note, description, features (one per line), button text and order. Untick "Show on website" to hide a plan without deleting it. Starting plans live in `server/default-plans.js` and are only used when the database is empty.
+
 ## Where things live
 
-- `index.html`: all page content (hero, services, work, process, pricing, contact)
+- `index.html`: page content (hero, services, our work, process, plans, contact)
+- `admin.html`, `src/admin.js`, `src/admin.css`: plans admin
 - `src/style.css`: styles; brand colours are CSS variables at the top
-- `src/main.js`: mobile menu, scroll effects, contact form
-- `public/brand/`: polished ocean logo set (SVG)
+- `src/main.js`: menu, scroll effects, plans loading, contact form
+- `server.js`, `server/`: Express server, auth, plans storage
+- `public/brand/`: ocean logo set (SVG)
 
 ## To do
 
-- **Contact form is not wired to a server.** On submit it opens the visitor's email app with the enquiry pre-filled to `hello@xtrio.co.uk` (see `CONTACT_EMAIL` in `src/main.js`). Swap in a form service or API when ready.
+- **Contact form is not wired to a server.** On submit it opens the visitor's email app with the enquiry pre-filled to `hello@xtrio.co.uk` (see `CONTACT_EMAIL` in `src/main.js`).
 - `hello@xtrio.co.uk` must exist as a real mailbox (or forwarder) before launch.
-- Pricing section is deliberately general (no figures) until plans, cancellation and refund terms are final.
+- Starting plan prices come from the 17 Dec 2026 pricing notes; setup fee and yearly fee amounts aren't shown yet. Set them in `/admin`.
 - Add a privacy policy page once the form collects data on a server.
