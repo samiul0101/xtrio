@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>XTRIO admin | Plans</title>
+  <link rel="icon" href="/brand/xtrio-icon-light.svg" type="image/svg+xml" />
+  <script type="module" src="/src/admin.js"></script>
+</head>
+<body class="admin">
+  <header class="nav is-scrolled">
+    <div class="wrap nav__inner">
+      <a class="brand" href="/" aria-label="XTRIO website">
+        <img src="/brand/xtrio-icon-light.svg" alt="" width="40" height="40" />
+        <span>XTRIO <small>admin</small></span>
+      </a>
+      <div class="admin__bar">
+        <a href="/#plans" target="_blank" rel="noopener">View site ↗</a>
+        <button class="btn btn--sm btn--ghost" id="logout" hidden>Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap admin__main">
+    <!-- Login -->
+    <section id="login-view" hidden>
+      <form class="form admin__login" id="login-form">
+        <h1>Admin login</h1>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required /></label>
+        <button class="btn" type="submit">Log in</button>
+        <p class="form__note" role="status"></p>
+      </form>
+    </section>
+
+    <!-- Plans -->
+    <section id="plans-view" hidden>
+      <div class="admin__head">
+        <div>
+          <h1>Plans</h1>
+          <p>Changes show on the website straight away. Hidden plans stay here but don't show on the site.</p>
+          <p class="admin__storage" id="storage-note"></p>
+        </div>
+        <button class="btn" id="new-plan">+ Add plan</button>
+      </div>
+      <div class="admin__table" id="plan-rows"></div>
+    </section>
+  </main>
+
+  <dialog id="plan-dialog" class="admin__dialog">
+    <form class="form" id="plan-form" method="dialog">
+      <h2 id="dialog-title">Edit plan</h2>
+      <div class="form__row">
+        <label>Plan name<input name="name" required maxlength="80" placeholder="Plan A" /></label>
+        <label>Type
+          <select name="category">
+            <option value="restaurant">Restaurant / takeaway / delivery</option>
+            <option value="custom">Custom website or app</option>
+          </select>
+        </label>
+      </div>
+      <label>Badge (small label on top)<input name="badge" maxlength="40" placeholder="Most popular" /></label>
+      <div class="form__row">
+        <label>Price<input name="price" maxlength="40" placeholder="£29" /></label>
+        <label>Price period<input name="pricePeriod" maxlength="40" placeholder="per month" /></label>
+      </div>
+      <label>Price note (small text under the price)<input name="priceNote" maxlength="200" placeholder="Plus 30p + 3% per online order" /></label>
+      <label>Description<textarea name="description" rows="2" maxlength="500"></textarea></label>
+      <label>Features (one per line)<textarea name="features" rows="6"></textarea></label>
+      <div class="form__row">
+        <label>Button text<input name="ctaLabel" maxlength="40" placeholder="Get started" /></label>
+        <label>Display order (lower shows first)<input type="number" name="sortOrder" step="1" /></label>
+      </div>
+      <div class="admin__checks">
+        <label class="check"><input type="checkbox" name="visible" /> Show on website</label>
+        <label class="check"><input type="checkbox" name="highlighted" /> Highlight this plan</label>
+      </div>
+      <p class="form__note" role="status"></p>
+      <div class="admin__actions">
+        <button type="button" class="btn btn--danger" id="delete-plan">Delete</button>
+        <span></span>
+        <button type="button" class="btn btn--ghost" id="cancel-plan">Cancel</button>
+        <button type="submit" class="btn" value="save">Save plan</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
