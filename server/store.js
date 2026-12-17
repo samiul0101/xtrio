@@ -24,6 +24,8 @@ export function cleanPlan(input = {}) {
     features: features.map((f) => str(f, 160)).filter(Boolean).slice(0, 20),
     ctaLabel: str(input.ctaLabel, 40) || 'Get started',
     highlighted: Boolean(input.highlighted),
+    // Prices are hidden on the website unless this is ticked, so each client gets a tailored quote.
+    showPrice: Boolean(input.showPrice),
     visible: input.visible === undefined ? true : Boolean(input.visible),
     sortOrder: Number.isFinite(Number(input.sortOrder)) ? Math.round(Number(input.sortOrder)) : 0,
   };

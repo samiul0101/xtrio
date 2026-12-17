@@ -284,3 +284,25 @@ a.stat:hover { border-color: var(--blue-500); box-shadow: var(--shadow); }
 }
 .def-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9rem 1rem; }
 @media (max-width: 700px) { .def-grid { grid-template-columns: 1fr 1fr; } }
+
+/* Quote requests */
+.quotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 1rem; }
+.quote { display: flex; flex-direction: column; gap: .9rem; padding: 1.2rem 1.3rem; }
+.quote__head { display: flex; align-items: center; gap: .8rem; }
+.quote__head > div { flex: 1; min-width: 0; display: grid; }
+.quote__head small { color: var(--muted); font-size: .82rem; }
+.quote__status { font: inherit; font-size: .85rem; padding: .35rem .6rem; border-radius: 10px; border: 1px solid #CBD5E1; background: #fff; }
+.quote__facts { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; margin: 0; }
+.quote__facts dt { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.quote__facts dd { margin: 0; font-weight: 600; color: var(--ink); font-size: .92rem; overflow-wrap: anywhere; }
+.quote__msg { white-space: pre-wrap; margin: 0; background: var(--tint); border-radius: 12px; padding: .8rem 1rem; font-size: .94rem; }
+.quote__notes { display: grid; gap: .3rem; font-size: .82rem; font-weight: 600; color: var(--ink); }
+.quote__notes textarea { font: inherit; font-weight: 400; padding: .55rem .7rem; border-radius: 10px; border: 1px solid #CBD5E1; resize: vertical; }
+.quote__actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.quote__actions span { flex: 1; }
+@media (max-width: 520px) { .quotes { grid-template-columns: 1fr; } .quote__facts { grid-template-columns: 1fr; } }
+.mailbar { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.2rem; margin-bottom: 1rem; }
+.mailbar > div { flex: 1; display: grid; }
+.mailbar small { color: var(--muted); }
+.mailbar__dot { width: 10px; height: 10px; border-radius: 50%; background: #CBD5E1; box-shadow: 0 0 0 4px #F1F5F9; flex: none; }
+.mailbar.is-on .mailbar__dot { background: #22C55E; box-shadow: 0 0 0 4px rgba(34, 197, 94, .2); }
