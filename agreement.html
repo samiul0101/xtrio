@@ -25,21 +25,46 @@
       <div class="sigs" id="sigs"></div>
     </div>
 
-    <form class="form sign-form" id="sign-form" hidden novalidate>
-      <h2>Sign this agreement</h2>
-      <p>Please read the whole agreement above. When you're happy, fill in your details, draw your signature and press Sign.</p>
+    <form class="form sign-form" id="details-form" hidden novalidate>
+      <h2>Step 1: Your business details</h2>
+      <p>Please fill in or check your details. They go into the agreement above.</p>
+      <label>Who is the agreement with?
+        <select name="clientType">
+          <option value="individual">Me personally (sole trader, or I run the business)</option>
+          <option value="company">My limited company</option>
+        </select>
+      </label>
       <div class="form__row">
-        <label>Full name<input name="name" required maxlength="120" autocomplete="name" /></label>
-        <label>Position<input name="position" maxlength="80" placeholder="Director" autocomplete="organization-title" /></label>
+        <label><span data-label-legal>Your full legal name</span><input name="clientLegalName" maxlength="160" required /></label>
+        <label data-company>Company number<input name="clientCompanyNumber" maxlength="20" placeholder="8 digits, from Companies House" /></label>
       </div>
-      <label>Email (we'll use it for notices under the agreement)<input type="email" name="email" required maxlength="160" autocomplete="email" /></label>
+      <label><span data-label-address>Your home or main address</span><input name="clientRegisteredAddress" maxlength="300" required autocomplete="street-address" /></label>
+      <div class="form__row">
+        <label>Business trading name<input name="clientTradingName" maxlength="120" required placeholder="e.g. Spice Cottage" /></label>
+        <label>Business address<input name="clientTradingAddress" maxlength="300" /></label>
+      </div>
+      <div class="form__row">
+        <label>Your full name (person signing)<input name="clientSignatoryName" maxlength="120" required autocomplete="name" /></label>
+        <label>Your position<input name="clientSignatoryPosition" maxlength="80" placeholder="Owner / Director" /></label>
+      </div>
+      <div class="form__row">
+        <label>Email (for notices under the agreement)<input type="email" name="clientEmail" maxlength="160" required autocomplete="email" /></label>
+        <label>Mobile<input name="clientPhone" maxlength="40" autocomplete="tel" /></label>
+      </div>
+      <p class="form__note" role="status"></p>
+      <button class="btn" type="submit">Save details and update agreement</button>
+    </form>
+
+    <form class="form sign-form" id="sign-form" hidden novalidate>
+      <h2>Step 2: Sign</h2>
+      <p>Please read the whole agreement above, then draw your signature and press Sign.</p>
       <div class="pad-wrap">
         Signature
         <canvas class="pad" id="pad" aria-label="Draw your signature here with your finger or mouse"></canvas>
         <div class="pad-tools"><span>Draw with your finger or mouse</span><button type="button" id="clear">Clear</button></div>
       </div>
       <label class="check"><input type="checkbox" name="agree" /> <span>I have read and agree to this agreement, and I agree to sign it electronically.</span></label>
-      <label class="check"><input type="checkbox" name="authority" /> <span id="authority-text">I confirm I am authorised to sign on behalf of the client named above.</span></label>
+      <label class="check"><input type="checkbox" name="authority" /> <span id="authority-text">I confirm I am entitled to sign this agreement for the client named above.</span></label>
       <p class="form__note" role="status"></p>
       <button class="btn" type="submit">Sign agreement</button>
     </form>

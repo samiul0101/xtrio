@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './server/store.js';
 import { createAgreementStore, newAgreement } from './server/agreements.js';
-import { renderAgreement, cleanAgreement, missingFields, AGREEMENT_VERSION } from './server/agreement-template.js';
+import { renderAgreement, cleanAgreement, missingFields, missingClientFields, CLIENT_FIELDS, AGREEMENT_VERSION } from './server/agreement-template.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -195,11 +195,27 @@ app.get('/api/agreements/:token', async (req, res, next) => {
     const html = rec.signature?.html || agreementHtml(rec);
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).json({
       reference: rec.reference, status: rec.status, preview: rec.status === 'draft', html, hash: sha256(html),
-      client: { name: rec.data.clientSignatoryName, position: rec.data.clientSignatoryPosition, email: rec.data.clientEmail, company: rec.data.clientLegalName },
+      client: { name: rec.data.clientSignatoryName, position: rec.data.clientSignatoryPosition, email: rec.data.clientEmail, company: rec.data.clientLegalName || rec.data.clientTradingName },
+      details: Object.fromEntries(CLIENT_FIELDS.map((k) => [k, rec.data[k]])),
+      missing: rec.status === 'sent' ? missingClientFields(rec.data) : [],
       provider: { company: `${rec.data.providerName} trading as ${rec.data.providerTradingAs || 'XTRIO'}`, email: rec.data.providerEmail },
       providerSignature: rec.providerSignature,
       signature: rec.signature ? { name: rec.signature.name, position: rec.signature.position, email: rec.signature.email, signedAt: rec.signature.signedAt, image: rec.signature.image, hash: rec.signature.hash } : null,
     });
+  } catch (e) { next(e); }
+});
+app.post('/api/agreements/:token/details', async (req, res, next) => {
+  try {
+    const s = await agreementsReady;
+    const rec = await s.byToken(req.params.token);
+    if (!rec || rec.status !== 'sent') return res.status(409).json({ error: 'These details can no longer be changed.' });
+    const b = req.body || {};
+    const patch = Object.fromEntries(CLIENT_FIELDS.filter((k) => b[k] !== undefined).map((k) => [k, b[k]]));
+    rec.data = cleanAgreement({ ...rec.data, ...patch });
+    rec.updatedAt = new Date().toISOString();
+    await s.put(rec);
+    const missing = missingClientFields(rec.data);
+    res.json({ ok: true, missing });
   } catch (e) { next(e); }
 });
 app.post('/api/agreements/:token/sign', async (req, res, next) => {
@@ -215,12 +231,12 @@ app.post('/api/agreements/:token/sign', async (req, res, next) => {
     if (rec.status === 'cancelled') return res.status(410).json({ error: 'This agreement has been withdrawn.' });
     if (rec.status === 'signed') return res.status(409).json({ error: 'This agreement has already been signed.' });
     const b = req.body || {};
-    const name = String(b.name || '').trim().slice(0, 120);
-    const position = String(b.position || '').trim().slice(0, 80);
-    const email = String(b.email || '').trim().slice(0, 160);
+    const missing = missingClientFields(rec.data);
+    if (missing.length) return res.status(400).json({ error: `Please fill in your details first: ${missing.join(', ')}.` });
+    const name = rec.data.clientSignatoryName;
+    const position = rec.data.clientSignatoryPosition;
+    const email = rec.data.clientEmail;
     const image = typeof b.image === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(b.image) && b.image.length < 350000 ? b.image : null;
-    if (name.length < 2) return res.status(400).json({ error: 'Please type your full name.' });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email address.' });
     if (!b.agree || !b.authority) return res.status(400).json({ error: 'Please tick both boxes to confirm.' });
     if (!image) return res.status(400).json({ error: 'Please draw your signature in the box.' });
     const html = agreementHtml(rec);

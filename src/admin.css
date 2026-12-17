@@ -66,3 +66,4 @@
   .admin__row--ag .admin__cat, .admin__row--ag .admin__price { display: none; }
   .ag-row3 { grid-template-columns: 1fr; }
 }
+.ag-hint { margin: 0; font-size: .88rem; color: var(--muted); }

@@ -35,22 +35,53 @@ function render(d) {
   const form = $('#sign-form');
   if (d.status === 'signed') {
     setBanner(`Signed on ${when(d.signature.signedAt)}. Keep a copy for your records using "Download / print".`, 'ok');
-    form.hidden = true; $('#after').hidden = false;
+    form.hidden = true; $('#details-form').hidden = true; $('#after').hidden = false;
   } else if (d.preview) {
     setBanner('Preview only: this draft can\'t be signed until it\'s sent from the admin.', 'warn');
     form.hidden = true;
   } else if (d.status === 'cancelled') {
     setBanner('This agreement has been withdrawn.', 'warn'); form.hidden = true;
   } else {
-    setBanner(`Agreement ${d.reference} for ${d.client.company}. Please read it, then sign at the bottom.`);
-    form.hidden = false;
-    form.name.value ||= d.client.name || '';
-    form.position.value ||= d.client.position || '';
-    form.email.value ||= d.client.email || '';
-    $('#authority-text').textContent = `I confirm I am authorised to sign on behalf of ${d.client.company}.`;
-    setupPad();
+    const df = $('#details-form');
+    df.hidden = false;
+    if (!df.dataset.filled) {
+      for (const [k, v] of Object.entries(d.details)) if (df.elements[k]) df.elements[k].value = v ?? '';
+      if (!d.details.clientLegalName && d.details.clientType === 'individual') df.elements.clientLegalName.value = d.details.clientSignatoryName || '';
+      df.dataset.filled = '1'; syncType();
+    }
+    const ready = !d.missing.length;
+    form.hidden = !ready;
+    setBanner(ready
+      ? `Agreement ${d.reference}. Please read it, check your details, then sign in step 2 at the bottom.`
+      : `Agreement ${d.reference}. Please read it, then fill in your business details at the bottom so you can sign.`);
+    $('#authority-text').textContent = `I confirm I am entitled to sign this agreement for ${d.client.company || 'the client named above'}${d.details.clientType === 'individual' ? ' and that I will be personally responsible under it' : ''}.`;
+    if (ready) setupPad();
   }
 }
+
+function syncType() {
+  const df = $('#details-form'); const company = df.elements.clientType.value === 'company';
+  df.querySelector('[data-company]').hidden = !company;
+  df.querySelector('[data-label-legal]').textContent = company ? 'Company name (as registered)' : 'Your full legal name';
+  df.querySelector('[data-label-address]').textContent = company ? 'Registered office address' : 'Your home or main address';
+}
+$('#details-form').elements.clientType.addEventListener('change', syncType);
+$('#details-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const df = e.target; const note = df.querySelector('.form__note'); const btn = df.querySelector('button[type=submit]');
+  const body = {}; for (const el of df.elements) if (el.name) body[el.name] = el.value;
+  if (body.clientType === 'individual') body.clientCompanyNumber = '';
+  btn.disabled = true; note.classList.remove('is-error'); note.textContent = 'Saving…';
+  try {
+    const res = await fetch(`/api/agreements/${encodeURIComponent(token)}/details`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+    await load();
+    if (data.missing.length) { note.classList.add('is-error'); note.textContent = `Saved. Still needed: ${data.missing.join(', ')}.`; }
+    else { note.textContent = 'Saved. The agreement above now shows your details. Please check it, then sign below.'; $('#sign-form').scrollIntoView({ behavior: 'smooth' }); }
+  } catch (err) { note.classList.add('is-error'); note.textContent = err.message; }
+  btn.disabled = false;
+});
 
 /* ---------- signature pad ---------- */
 let drawn = false;
@@ -87,7 +118,6 @@ $('#sign-form').addEventListener('submit', async (e) => {
     const res = await fetch(`/api/agreements/${encodeURIComponent(token)}/sign`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: form.name.value, position: form.position.value, email: form.email.value,
         agree: form.agree.checked, authority: form.authority.checked, hash: current.hash, image: $('#pad').toDataURL('image/png'),
       }),
     });

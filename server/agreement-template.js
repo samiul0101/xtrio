@@ -59,19 +59,34 @@ export const AGREEMENT_DEFAULTS = {
   specialTerms: '',
 };
 
-/** Fields that must be filled before the agreement can be sent. */
+/** Fields that must be filled before the agreement can be sent. The client fills in their own details. */
 export const REQUIRED_FIELDS = {
   providerName: 'Your full legal name',
   providerAddress: 'Your business address',
   providerEmail: 'Your email',
-  clientLegalName: 'Client legal name',
-  clientRegisteredAddress: 'Client registered or main address',
-  clientSignatoryName: 'Client signatory name',
-  clientEmail: 'Client email',
   setupFee: 'Setup fee',
   planFee: 'Plan fee',
   startDate: 'Start date',
 };
+
+/** Fields the client fills in (or corrects) on the signing page. */
+export const CLIENT_FIELDS = ['clientType', 'clientLegalName', 'clientCompanyNumber', 'clientRegisteredAddress', 'clientTradingName', 'clientTradingAddress', 'clientSignatoryName', 'clientSignatoryPosition', 'clientEmail', 'clientPhone'];
+
+/** Fields the client must fill before signing. */
+export const CLIENT_REQUIRED = {
+  clientLegalName: 'Legal name',
+  clientRegisteredAddress: 'Address',
+  clientTradingName: 'Business trading name',
+  clientSignatoryName: 'Your full name',
+  clientEmail: 'Your email',
+};
+
+export function missingClientFields(a) {
+  const out = Object.entries(CLIENT_REQUIRED).filter(([k]) => !String(a[k] ?? '').trim()).map(([, label]) => label);
+  if (a.clientType === 'company' && !String(a.clientCompanyNumber ?? '').trim()) out.push('Company number');
+  if (a.clientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.clientEmail)) out.push('A valid email');
+  return out;
+}
 
 const MAX = { services: 3000, runningCosts: 2000, specialTerms: 5000 };
 
