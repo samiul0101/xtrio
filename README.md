@@ -48,10 +48,11 @@ Go to `https://xtrio.co.uk/admin`, log in with `ADMIN_PASSWORD`, and click a pla
 
 ## Client agreements
 
-`/admin` → **Client agreements**: create a service agreement for a client (website, ordering app and Stripe Connect payments, under the law of England and Wales), fill in the client, plan and fees, then **Sign & get link**. That signs it for XTRIO and gives a private link (`/agreement/<token>`) with WhatsApp and email buttons. The client reads it on their phone or computer, types their name and email, draws a signature and signs. The signed copy (text snapshot, SHA-256 fingerprint, time, IP address, browser, signature image) is saved in the `agreements` table and can't be edited or deleted. Either side can print or save it as a PDF from the link.
+`/admin` → **Client agreements**: create a service agreement for a client (website, ordering app and Stripe Connect payments, under the law of England and Wales), fill in the client, plan and fees, then **Sign & get link**. That signs it for XTRIO and gives a private link (`/agreement/<token>`) with WhatsApp and email buttons. The client reads it on their phone or computer, fills in their business details (step 1), uploads a photo of their passport or driving licence and optional proof of address (step 2), then draws a signature and signs (step 3). The signed copy (text snapshot, SHA-256 fingerprint, time, IP address, browser, signature image) is saved in the `agreements` table and can't be edited or deleted. Either side can print or save it as a PDF from the link.
 
 - Template and clause text: `server/agreement-template.js` (bump `AGREEMENT_VERSION` when you change the wording; signed agreements keep the text they were signed with)
 - Storage: `server/agreements.js` (MySQL, or `data/agreements.json` without a database)
+- ID documents: `server/agreement-files.js`. Stored in the `agreement_files` table (or `data/uploads/`), never in the public site folder, and only served to a logged-in admin. JPG, PNG, WebP or PDF up to 6 MB, checked by file content. Keep them for the agreement plus 6 years, then delete them from the agreement in `/admin`.
 - First-run draft (Spice Cottage): `server/seed-agreements.js`
 - Signing page: `agreement.html`, `src/agreement.js`, `src/agreement.css`
 

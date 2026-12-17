@@ -55,8 +55,23 @@
       <button class="btn" type="submit">Save details and update agreement</button>
     </form>
 
+    <form class="form sign-form" id="docs-form" hidden novalidate>
+      <h2>Step 2: Confirm your identity</h2>
+      <p>Because you are agreeing to pay for a service, XTRIO needs to check who is signing. Please upload a clear photo of your <b>passport or driving licence</b> (photo page or front). Proof of address is optional: a utility bill, council tax bill or bank statement from the last 3 months.</p>
+      <div class="docs">
+        <label class="doc-pick">Photo ID (required)<input type="file" data-kind="id" accept="image/*,application/pdf" /></label>
+        <label class="doc-pick">Proof of address (optional)<input type="file" data-kind="address" accept="image/*,application/pdf" /></label>
+      </div>
+      <ul class="doc-list" id="doc-list"></ul>
+      <details class="privacy">
+        <summary>How we use your documents</summary>
+        <p>{provider} uses your ID and proof of address only to confirm who is entering into this agreement and to protect both parties if there is a dispute. The legal basis is our legitimate interest in knowing who we contract with (UK GDPR Article 6(1)(f)). Your documents are stored privately, are not shared with anyone else, and can only be seen by XTRIO. They are kept for as long as the agreement lasts and then for 6 years (the time limit for contract claims), then deleted. You can ask to see, correct or delete your data, or complain, by emailing {email}. You can also complain to the Information Commissioner's Office (ico.org.uk).</p>
+      </details>
+      <p class="form__note" role="status"></p>
+    </form>
+
     <form class="form sign-form" id="sign-form" hidden novalidate>
-      <h2>Step 2: Sign</h2>
+      <h2>Step 3: Sign</h2>
       <p>Please read the whole agreement above, then draw your signature and press Sign.</p>
       <div class="pad-wrap">
         Signature
@@ -64,6 +79,7 @@
         <div class="pad-tools"><span>Draw with your finger or mouse</span><button type="button" id="clear">Clear</button></div>
       </div>
       <label class="check"><input type="checkbox" name="agree" /> <span>I have read and agree to this agreement, and I agree to sign it electronically.</span></label>
+      <label class="check"><input type="checkbox" name="privacy" /> <span>I have read how my documents are used, above.</span></label>
       <label class="check"><input type="checkbox" name="authority" /> <span id="authority-text">I confirm I am entitled to sign this agreement for the client named above.</span></label>
       <p class="form__note" role="status"></p>
       <button class="btn" type="submit">Sign agreement</button>

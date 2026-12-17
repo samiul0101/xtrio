@@ -177,6 +177,14 @@ function fillAgreement(a) {
       <p>Email ${esc(sig.email)} · IP ${esc(sig.ip)} · fingerprint ${esc(String(sig.hash).slice(0, 16))}…</p>
       <p>${esc(sig.userAgent)}</p>`;
   }
+  const docs = a.files || [];
+  const kinds = { id: 'Photo ID', address: 'Proof of address' };
+  $('#ag-docs').hidden = !docs.length;
+  $('#ag-docs').innerHTML = `<p><b>Client documents</b> (private, only visible here)</p>` + docs.map((f) => `
+    <div class="ag-doc"><span>${esc(kinds[f.kind] || f.kind)} · ${esc(f.name)} · ${Math.max(1, Math.round(f.size / 1024))} KB · ${esc(fmt(f.createdAt))}</span>
+    <span><a href="/api/admin/agreements/${esc(a.id)}/files/${esc(f.id)}" target="_blank" rel="noopener">View</a>
+    <a href="/api/admin/agreements/${esc(a.id)}/files/${esc(f.id)}?download=1">Download</a>
+    <button type="button" data-del-file="${esc(f.id)}">Delete</button></span></div>`).join('');
   $('#ag-delete').hidden = a.status === 'signed';
   $('#ag-cancel').hidden = !(a.status === 'draft' || a.status === 'sent');
   $('#ag-save').hidden = !editable;
@@ -194,9 +202,9 @@ async function saveAgreement() {
   fillAgreement(a); renderAgreements().catch(() => {});
   return a;
 }
-const agTry = (fn) => async () => {
+const agTry = (fn) => async (e) => {
   agNote.classList.remove('is-error');
-  try { await fn(); } catch (err) { agNote.classList.add('is-error'); agNote.textContent = err.message; }
+  try { await fn(e); } catch (err) { agNote.classList.add('is-error'); agNote.textContent = err.message; }
 };
 
 async function openAgreement(id) {
@@ -225,6 +233,12 @@ $('#ag-send').addEventListener('click', agTry(async () => {
   fillAgreement(await api(`/api/admin/agreements/${a.id}/send`, { method: 'POST', body: { name } }));
   await renderAgreements();
   agNote.textContent = 'Signed for XTRIO. Send the link below by WhatsApp or email.';
+}));
+$('#ag-docs').addEventListener('click', agTry(async (e) => {
+  const b = e.target.closest('[data-del-file]'); if (!b) return;
+  if (!confirm('Delete this document for good? Do this when you no longer need it, or if the client asks.')) return;
+  await api(`/api/admin/agreements/${ag.id}/files/${b.dataset.delFile}`, { method: 'DELETE' });
+  fillAgreement(await api(`/api/admin/agreements/${ag.id}`));
 }));
 $('#ag-copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('#ag-link').value); agNote.textContent = 'Link copied.'; } catch { $('#ag-link').select(); }

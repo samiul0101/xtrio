@@ -35,7 +35,7 @@ function render(d) {
   const form = $('#sign-form');
   if (d.status === 'signed') {
     setBanner(`Signed on ${when(d.signature.signedAt)}. Keep a copy for your records using "Download / print".`, 'ok');
-    form.hidden = true; $('#details-form').hidden = true; $('#after').hidden = false;
+    form.hidden = true; $('#details-form').hidden = true; $('#docs-form').hidden = true; $('#after').hidden = false;
   } else if (d.preview) {
     setBanner('Preview only: this draft can\'t be signed until it\'s sent from the admin.', 'warn');
     form.hidden = true;
@@ -49,15 +49,59 @@ function render(d) {
       if (!d.details.clientLegalName && d.details.clientType === 'individual') df.elements.clientLegalName.value = d.details.clientSignatoryName || '';
       df.dataset.filled = '1'; syncType();
     }
-    const ready = !d.missing.length;
+    const detailsDone = !d.missing.length;
+    const hasId = d.files.some((x) => x.kind === 'id');
+    const ready = detailsDone && hasId;
+    $('#docs-form').hidden = !detailsDone;
+    renderDocs(d);
     form.hidden = !ready;
     setBanner(ready
-      ? `Agreement ${d.reference}. Please read it, check your details, then sign in step 2 at the bottom.`
-      : `Agreement ${d.reference}. Please read it, then fill in your business details at the bottom so you can sign.`);
+      ? `Agreement ${d.reference}. Please read it, check your details, then sign in step 3 at the bottom.`
+      : `Agreement ${d.reference}. Please read it, then complete the steps at the bottom so you can sign.`);
     $('#authority-text').textContent = `I confirm I am entitled to sign this agreement for ${d.client.company || 'the client named above'}${d.details.clientType === 'individual' ? ' and that I will be personally responsible under it' : ''}.`;
     if (ready) setupPad();
   }
 }
+
+function renderDocs(d) {
+  const p = $('#docs-form .privacy p');
+  if (!p.dataset.done) { p.textContent = p.textContent.replace('{provider}', d.provider.company).replace('{email}', d.provider.email); p.dataset.done = '1'; }
+  const labels = { id: 'Photo ID', address: 'Proof of address' };
+  $('#doc-list').innerHTML = d.files.map((f) => `<li><span>✓ ${esc(labels[f.kind])}: ${esc(f.name)} <small>(${Math.max(1, Math.round(f.size / 1024))} KB)</small></span><button type="button" data-del="${esc(f.id)}">Remove</button></li>`).join('');
+}
+
+// Shrink big photos before upload so they send quickly on mobile data.
+async function prepare(file) {
+  if (!/^image\//.test(file.type) || file.size < 900 * 1024) return file;
+  try {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 2200 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
+for (const input of document.querySelectorAll('#docs-form input[type=file]')) {
+  input.addEventListener('change', async () => {
+    const note = $('#docs-form .form__note'); const file = input.files[0]; if (!file) return;
+    note.classList.remove('is-error'); note.textContent = 'Uploading…';
+    try {
+      const body = await prepare(file);
+      if (body.size > 6 * 1024 * 1024) throw new Error('That file is too big. Please use a photo or PDF under 6 MB.');
+      const res = await fetch(`/api/agreements/${encodeURIComponent(token)}/files?kind=${input.dataset.kind}&name=${encodeURIComponent(body.name || file.name)}`, { method: 'POST', headers: { 'Content-Type': body.type || 'application/octet-stream' }, body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || (res.status === 413 ? 'That file is too big.' : `Error ${res.status}`));
+      note.textContent = 'Uploaded.'; input.value = '';
+      await load();
+    } catch (err) { note.classList.add('is-error'); note.textContent = err.message; }
+  });
+}
+$('#doc-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  await fetch(`/api/agreements/${encodeURIComponent(token)}/files/${encodeURIComponent(b.dataset.del)}`, { method: 'DELETE' });
+  await load();
+});
 
 function syncType() {
   const df = $('#details-form'); const company = df.elements.clientType.value === 'company';
@@ -78,7 +122,7 @@ $('#details-form').addEventListener('submit', async (e) => {
     if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
     await load();
     if (data.missing.length) { note.classList.add('is-error'); note.textContent = `Saved. Still needed: ${data.missing.join(', ')}.`; }
-    else { note.textContent = 'Saved. The agreement above now shows your details. Please check it, then sign below.'; $('#sign-form').scrollIntoView({ behavior: 'smooth' }); }
+    else { note.textContent = 'Saved. The agreement above now shows your details.'; $('#docs-form').scrollIntoView({ behavior: 'smooth' }); }
   } catch (err) { note.classList.add('is-error'); note.textContent = err.message; }
   btn.disabled = false;
 });
@@ -118,7 +162,7 @@ $('#sign-form').addEventListener('submit', async (e) => {
     const res = await fetch(`/api/agreements/${encodeURIComponent(token)}/sign`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        agree: form.agree.checked, authority: form.authority.checked, hash: current.hash, image: $('#pad').toDataURL('image/png'),
+        agree: form.agree.checked, privacy: form.privacy.checked, authority: form.authority.checked, hash: current.hash, image: $('#pad').toDataURL('image/png'),
       }),
     });
     const data = await res.json().catch(() => ({}));

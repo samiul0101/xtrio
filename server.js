@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './server/store.js';
 import { createAgreementStore, newAgreement } from './server/agreements.js';
+import { createFileStore, newFileRecord, sniffType, FILE_KINDS, MAX_FILE_BYTES, MAX_FILES_PER_AGREEMENT } from './server/agreement-files.js';
 import { renderAgreement, cleanAgreement, missingFields, missingClientFields, CLIENT_FIELDS, AGREEMENT_VERSION } from './server/agreement-template.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,8 @@ const store = {
 };
 const agreementsReady = createAgreementStore();
 agreementsReady.catch((e) => console.error('Agreement storage failed to start:', e));
+const filesReady = createFileStore();
+filesReady.catch((e) => console.error('Agreement file storage failed to start:', e));
 
 const app = express();
 app.disable('x-powered-by');
@@ -152,7 +155,21 @@ app.post('/api/admin/agreements', requireAdmin, async (req, res, next) => {
     res.status(201).json(adminView(await s.put(rec)));
   } catch (e) { next(e); }
 });
-app.get('/api/admin/agreements/:id', requireAdmin, withAgreement(async (_req, res, rec) => res.json(adminView(rec))));
+app.get('/api/admin/agreements/:id', requireAdmin, withAgreement(async (_req, res, rec) => res.json({ ...adminView(rec), files: await (await filesReady).list(rec.id) })));
+app.get('/api/admin/agreements/:id/files/:fileId', requireAdmin, withAgreement(async (req, res, rec) => {
+  const f = await (await filesReady).get(req.params.fileId);
+  if (!f || f.agreementId !== rec.id) return res.status(404).json({ error: 'File not found.' });
+  res.set({
+    'Content-Type': f.mime, 'Cache-Control': 'private, no-store',
+    'Content-Disposition': `${req.query.download ? 'attachment' : 'inline'}; filename="${f.kind}-${rec.reference}${{ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'application/pdf': '.pdf' }[f.mime] || ''}"`,
+    'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+  }).send(f.data);
+}));
+app.delete('/api/admin/agreements/:id/files/:fileId', requireAdmin, withAgreement(async (req, res, rec) => {
+  const fs = await filesReady; const f = (await fs.list(rec.id)).find((x) => x.id === req.params.fileId);
+  if (!f) return res.status(404).json({ error: 'File not found.' });
+  await fs.remove(f.id); res.json({ ok: true });
+}));
 app.put('/api/admin/agreements/:id', requireAdmin, withAgreement(async (req, res, rec, s) => {
   if (rec.status === 'signed' || rec.status === 'cancelled') return res.status(409).json({ error: `This agreement is ${rec.status} and can't be changed. Make a copy instead.` });
   rec.data = cleanAgreement({ ...rec.data, ...(req.body?.data || {}) });
@@ -181,6 +198,8 @@ app.post('/api/admin/agreements/:id/copy', requireAdmin, withAgreement(async (_r
 }));
 app.delete('/api/admin/agreements/:id', requireAdmin, withAgreement(async (_req, res, rec, s) => {
   if (rec.status === 'signed') return res.status(409).json({ error: 'Signed agreements are kept as your record and can\'t be deleted.' });
+  const files = await filesReady;
+  for (const f of await files.list(rec.id)) await files.remove(f.id);
   await s.remove(rec.id); res.json({ ok: true });
 }));
 
@@ -198,6 +217,7 @@ app.get('/api/agreements/:token', async (req, res, next) => {
       client: { name: rec.data.clientSignatoryName, position: rec.data.clientSignatoryPosition, email: rec.data.clientEmail, company: rec.data.clientLegalName || rec.data.clientTradingName },
       details: Object.fromEntries(CLIENT_FIELDS.map((k) => [k, rec.data[k]])),
       missing: rec.status === 'sent' ? missingClientFields(rec.data) : [],
+      files: (await (await filesReady).list(rec.id)).map((f) => ({ id: f.id, kind: f.kind, name: f.name, size: f.size })),
       provider: { company: `${rec.data.providerName} trading as ${rec.data.providerTradingAs || 'XTRIO'}`, email: rec.data.providerEmail },
       providerSignature: rec.providerSignature,
       signature: rec.signature ? { name: rec.signature.name, position: rec.signature.position, email: rec.signature.email, signedAt: rec.signature.signedAt, image: rec.signature.image, hash: rec.signature.hash } : null,
@@ -216,6 +236,30 @@ app.post('/api/agreements/:token/details', async (req, res, next) => {
     await s.put(rec);
     const missing = missingClientFields(rec.data);
     res.json({ ok: true, missing });
+  } catch (e) { next(e); }
+});
+app.post('/api/agreements/:token/files', express.raw({ type: () => true, limit: MAX_FILE_BYTES }), async (req, res, next) => {
+  try {
+    const rec = await (await agreementsReady).byToken(req.params.token);
+    if (!rec || rec.status !== 'sent') return res.status(409).json({ error: 'Documents can no longer be added to this agreement.' });
+    const kind = String(req.query.kind || '');
+    if (!FILE_KINDS[kind]) return res.status(400).json({ error: 'Unknown document type.' });
+    const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const mime = sniffType(buf);
+    if (!mime) return res.status(415).json({ error: 'Please upload a photo (JPG, PNG or WebP) or a PDF.' });
+    const files = await filesReady;
+    if ((await files.list(rec.id)).length >= MAX_FILES_PER_AGREEMENT) return res.status(400).json({ error: 'Too many documents. Remove one first.' });
+    const f = await files.add(newFileRecord(rec.id, kind, mime, req.query.name, buf.length), buf);
+    res.status(201).json({ id: f.id, kind: f.kind, name: f.name, size: f.size });
+  } catch (e) { next(e); }
+});
+app.delete('/api/agreements/:token/files/:fileId', async (req, res, next) => {
+  try {
+    const rec = await (await agreementsReady).byToken(req.params.token);
+    if (!rec || rec.status !== 'sent') return res.status(409).json({ error: 'Documents can no longer be changed.' });
+    const files = await filesReady; const f = (await files.list(rec.id)).find((x) => x.id === req.params.fileId);
+    if (!f) return res.status(404).json({ error: 'File not found.' });
+    await files.remove(f.id); res.json({ ok: true });
   } catch (e) { next(e); }
 });
 app.post('/api/agreements/:token/sign', async (req, res, next) => {
@@ -237,13 +281,16 @@ app.post('/api/agreements/:token/sign', async (req, res, next) => {
     const position = rec.data.clientSignatoryPosition;
     const email = rec.data.clientEmail;
     const image = typeof b.image === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(b.image) && b.image.length < 350000 ? b.image : null;
-    if (!b.agree || !b.authority) return res.status(400).json({ error: 'Please tick both boxes to confirm.' });
+    const docs = await (await filesReady).list(rec.id);
+    if (!docs.some((d) => d.kind === 'id')) return res.status(400).json({ error: 'Please upload a photo of your passport or driving licence first.' });
+    if (!b.agree || !b.authority || !b.privacy) return res.status(400).json({ error: 'Please tick all the boxes to confirm.' });
     if (!image) return res.status(400).json({ error: 'Please draw your signature in the box.' });
     const html = agreementHtml(rec);
     const hash = sha256(html);
     if (b.hash !== hash) return res.status(409).json({ error: 'The agreement was updated while you were reading it. Please reload the page and check it again.' });
     rec.signature = {
       name, position, email, image, hash, html, version: AGREEMENT_VERSION,
+      documents: docs.map((d) => ({ id: d.id, kind: d.kind, size: d.size })),
       signedAt: new Date().toISOString(), ip: req.ip, userAgent: String(req.get('user-agent') || '').slice(0, 300),
     };
     rec.status = 'signed';

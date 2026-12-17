@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 .admin { background: var(--tint); min-height: 100vh; }
 .brand small { font-size: .8rem; font-weight: 600; color: var(--muted); margin-left: .2rem; }
 .admin__bar { display: flex; align-items: center; gap: 1.2rem; }
@@ -67,3 +68,9 @@
   .ag-row3 { grid-template-columns: 1fr; }
 }
 .ag-hint { margin: 0; font-size: .88rem; color: var(--muted); }
+.ag-docs { background: var(--tint); border-radius: 14px; padding: 1rem 1.2rem; display: grid; gap: .5rem; font-size: .9rem; }
+.ag-docs p { margin: 0; color: var(--ink); }
+.ag-doc { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.ag-doc span:last-child { display: flex; gap: .8rem; }
+.ag-doc a, .ag-doc button { font-weight: 600; font-size: .88rem; }
+.ag-doc button { all: unset; cursor: pointer; color: #B91C1C; font-weight: 600; font-size: .88rem; }

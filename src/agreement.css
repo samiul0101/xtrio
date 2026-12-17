@@ -50,3 +50,13 @@
   .ag-table tr, .sigs { break-inside: avoid; }
   .ag-blank { background: none; }
 }
+.docs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.doc-pick { background: var(--tint); border: 1px dashed #94A3B8; border-radius: 12px; padding: 1rem; }
+.doc-pick input { border: 0 !important; padding: .4rem 0 0 !important; background: transparent !important; }
+.doc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.doc-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; background: #F0FDF4; color: #14532D; border-radius: 10px; padding: .5rem .8rem; font-size: .9rem; }
+.doc-list button { all: unset; cursor: pointer; color: #B91C1C; font-weight: 600; font-size: .85rem; }
+.privacy { font-size: .88rem; }
+.privacy summary { cursor: pointer; font-weight: 600; color: var(--blue-600); }
+.privacy p { margin: .5rem 0 0; }
+@media (max-width: 700px) { .docs { grid-template-columns: 1fr; } }
