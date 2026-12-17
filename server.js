@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './server/store.js';
+import { createAgreementStore, newAgreement } from './server/agreements.js';
+import { renderAgreement, cleanAgreement, missingFields, AGREEMENT_VERSION } from './server/agreement-template.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -24,9 +26,14 @@ const store = {
   update: async (id, d) => (await storeReady).update(id, d),
   remove: async (id) => (await storeReady).remove(id),
 };
+const agreementsReady = createAgreementStore();
+agreementsReady.catch((e) => console.error('Agreement storage failed to start:', e));
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+// Signing posts a drawn signature image, so it gets a bigger body limit.
+app.use('/api/agreements', express.json({ limit: '400kb' }));
 app.use(express.json({ limit: '50kb' }));
 
 app.use((req, res, next) => {
@@ -111,6 +118,125 @@ app.delete('/api/admin/plans/:id', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+
+/* ---------- client agreements ---------- */
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const agreementHtml = (rec) => renderAgreement(rec.data, { reference: rec.reference });
+const summary = (r) => ({
+  id: r.id, token: r.token, reference: r.reference, status: r.status,
+  client: r.data.clientTradingName || r.data.clientLegalName || 'Untitled client',
+  legalName: r.data.clientLegalName, plan: r.data.plan,
+  createdAt: r.createdAt, updatedAt: r.updatedAt, sentAt: r.sentAt,
+  signedAt: r.signature?.signedAt || null, signedBy: r.signature?.name || null,
+});
+const adminView = (r) => ({ ...summary(r), data: r.data, providerSignature: r.providerSignature, signature: r.signature ? { ...r.signature, html: undefined } : null, missing: missingFields(r.data) });
+const withAgreement = (fn) => async (req, res, next) => {
+  try {
+    const s = await agreementsReady;
+    const rec = await s.get(req.params.id);
+    if (!rec) return res.status(404).json({ error: 'Agreement not found.' });
+    await fn(req, res, rec, s);
+  } catch (e) { next(e); }
+};
+
+app.get('/api/admin/agreements', requireAdmin, async (_req, res, next) => {
+  try { res.json((await (await agreementsReady).list()).map(summary)); } catch (e) { next(e); }
+});
+app.post('/api/admin/agreements', requireAdmin, async (req, res, next) => {
+  try {
+    const s = await agreementsReady;
+    // Carry your own details over from the latest agreement.
+    const last = (await s.list())[0]?.data || {};
+    const mine = Object.fromEntries(Object.entries(last).filter(([k]) => k.startsWith('provider')));
+    const rec = newAgreement({ ...mine, ...(req.body?.data || {}) });
+    res.status(201).json(adminView(await s.put(rec)));
+  } catch (e) { next(e); }
+});
+app.get('/api/admin/agreements/:id', requireAdmin, withAgreement(async (_req, res, rec) => res.json(adminView(rec))));
+app.put('/api/admin/agreements/:id', requireAdmin, withAgreement(async (req, res, rec, s) => {
+  if (rec.status === 'signed' || rec.status === 'cancelled') return res.status(409).json({ error: `This agreement is ${rec.status} and can't be changed. Make a copy instead.` });
+  rec.data = cleanAgreement({ ...rec.data, ...(req.body?.data || {}) });
+  rec.updatedAt = new Date().toISOString();
+  res.json(adminView(await s.put(rec)));
+}));
+app.post('/api/admin/agreements/:id/send', requireAdmin, withAgreement(async (req, res, rec, s) => {
+  if (rec.status === 'signed' || rec.status === 'cancelled') return res.status(409).json({ error: `This agreement is ${rec.status}.` });
+  const missing = missingFields(rec.data);
+  if (missing.length) return res.status(400).json({ error: `Fill these in first: ${missing.join(', ')}.`, missing });
+  const signer = String(req.body?.name || rec.data.providerName).trim().slice(0, 120);
+  if (signer.length < 2) return res.status(400).json({ error: 'Type your full name to sign for XTRIO.' });
+  rec.status = 'sent';
+  rec.sentAt = rec.sentAt || new Date().toISOString();
+  rec.providerSignature = { name: signer, signedAt: new Date().toISOString() };
+  rec.updatedAt = new Date().toISOString();
+  res.json(adminView(await s.put(rec)));
+}));
+app.post('/api/admin/agreements/:id/cancel', requireAdmin, withAgreement(async (_req, res, rec, s) => {
+  if (rec.status === 'signed') return res.status(409).json({ error: 'A signed agreement can\'t be cancelled here. End it by written notice under clause 9.' });
+  rec.status = 'cancelled'; rec.updatedAt = new Date().toISOString();
+  res.json(adminView(await s.put(rec)));
+}));
+app.post('/api/admin/agreements/:id/copy', requireAdmin, withAgreement(async (_req, res, rec, s) => {
+  res.status(201).json(adminView(await s.put(newAgreement(rec.data))));
+}));
+app.delete('/api/admin/agreements/:id', requireAdmin, withAgreement(async (_req, res, rec, s) => {
+  if (rec.status === 'signed') return res.status(409).json({ error: 'Signed agreements are kept as your record and can\'t be deleted.' });
+  await s.remove(rec.id); res.json({ ok: true });
+}));
+
+// Public: the client opens their link, reads and signs.
+const signAttempts = new Map();
+app.get('/api/agreements/:token', async (req, res, next) => {
+  try {
+    const rec = await (await agreementsReady).byToken(req.params.token);
+    const admin = isAdmin(req);
+    if (!rec || (rec.status === 'draft' && !admin)) return res.status(404).json({ error: 'This agreement link isn\'t valid or isn\'t ready yet. Please check with XTRIO.' });
+    if (rec.status === 'cancelled' && !admin) return res.status(410).json({ error: 'This agreement has been withdrawn. Please contact XTRIO.' });
+    const html = rec.signature?.html || agreementHtml(rec);
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).json({
+      reference: rec.reference, status: rec.status, preview: rec.status === 'draft', html, hash: sha256(html),
+      client: { name: rec.data.clientSignatoryName, position: rec.data.clientSignatoryPosition, email: rec.data.clientEmail, company: rec.data.clientLegalName },
+      provider: { company: `${rec.data.providerName} trading as ${rec.data.providerTradingAs || 'XTRIO'}`, email: rec.data.providerEmail },
+      providerSignature: rec.providerSignature,
+      signature: rec.signature ? { name: rec.signature.name, position: rec.signature.position, email: rec.signature.email, signedAt: rec.signature.signedAt, image: rec.signature.image, hash: rec.signature.hash } : null,
+    });
+  } catch (e) { next(e); }
+});
+app.post('/api/agreements/:token/sign', async (req, res, next) => {
+  try {
+    const now = Date.now(); const a = signAttempts.get(req.ip) || { n: 0, t: now };
+    if (now - a.t > 3600e3) { a.n = 0; a.t = now; }
+    a.n += 1; signAttempts.set(req.ip, a);
+    if (a.n > 20) return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
+
+    const s = await agreementsReady;
+    const rec = await s.byToken(req.params.token);
+    if (!rec || rec.status === 'draft') return res.status(404).json({ error: 'This agreement isn\'t ready to sign yet.' });
+    if (rec.status === 'cancelled') return res.status(410).json({ error: 'This agreement has been withdrawn.' });
+    if (rec.status === 'signed') return res.status(409).json({ error: 'This agreement has already been signed.' });
+    const b = req.body || {};
+    const name = String(b.name || '').trim().slice(0, 120);
+    const position = String(b.position || '').trim().slice(0, 80);
+    const email = String(b.email || '').trim().slice(0, 160);
+    const image = typeof b.image === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(b.image) && b.image.length < 350000 ? b.image : null;
+    if (name.length < 2) return res.status(400).json({ error: 'Please type your full name.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email address.' });
+    if (!b.agree || !b.authority) return res.status(400).json({ error: 'Please tick both boxes to confirm.' });
+    if (!image) return res.status(400).json({ error: 'Please draw your signature in the box.' });
+    const html = agreementHtml(rec);
+    const hash = sha256(html);
+    if (b.hash !== hash) return res.status(409).json({ error: 'The agreement was updated while you were reading it. Please reload the page and check it again.' });
+    rec.signature = {
+      name, position, email, image, hash, html, version: AGREEMENT_VERSION,
+      signedAt: new Date().toISOString(), ip: req.ip, userAgent: String(req.get('user-agent') || '').slice(0, 300),
+    };
+    rec.status = 'signed';
+    rec.updatedAt = rec.signature.signedAt;
+    await s.put(rec);
+    res.json({ ok: true, signedAt: rec.signature.signedAt });
+  } catch (e) { next(e); }
+});
+
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 
 /* ---------- static site ---------- */
@@ -122,6 +248,7 @@ app.use(express.static(dist, {
   },
 }));
 app.get('/admin', (_req, res) => res.sendFile(path.join(dist, 'admin.html')));
+app.get('/agreement/:token', (_req, res) => res.set('X-Robots-Tag', 'noindex').sendFile(path.join(dist, 'agreement.html')));
 app.use((_req, res) => res.status(404).sendFile(path.join(dist, 'index.html')));
 
 app.use((err, _req, res, _next) => {

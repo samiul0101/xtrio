@@ -46,6 +46,17 @@ Every push to `main` redeploys the site.
 
 Go to `https://xtrio.co.uk/admin`, log in with `ADMIN_PASSWORD`, and click a plan to edit its name, badge, price, price note, description, features (one per line), button text and order. Untick "Show on website" to hide a plan without deleting it. Starting plans live in `server/default-plans.js` and are only used when the database is empty.
 
+## Client agreements
+
+`/admin` → **Client agreements**: create a service agreement for a client (website, ordering app and Stripe Connect payments, under the law of England and Wales), fill in the client, plan and fees, then **Sign & get link**. That signs it for XTRIO and gives a private link (`/agreement/<token>`) with WhatsApp and email buttons. The client reads it on their phone or computer, types their name and email, draws a signature and signs. The signed copy (text snapshot, SHA-256 fingerprint, time, IP address, browser, signature image) is saved in the `agreements` table and can't be edited or deleted. Either side can print or save it as a PDF from the link.
+
+- Template and clause text: `server/agreement-template.js` (bump `AGREEMENT_VERSION` when you change the wording; signed agreements keep the text they were signed with)
+- Storage: `server/agreements.js` (MySQL, or `data/agreements.json` without a database)
+- First-run draft (Spice Cottage): `server/seed-agreements.js`
+- Signing page: `agreement.html`, `src/agreement.js`, `src/agreement.css`
+
+Have a solicitor review the template before relying on it.
+
 ## Where things live
 
 - `index.html`: page content (hero, services, our work, process, plans, contact)
