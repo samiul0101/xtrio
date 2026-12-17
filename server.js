@@ -14,8 +14,9 @@ const COOKIE = 'xtrio_admin';
 const SESSION_HOURS = 12;
 
 // No top-level await: Hostinger's LiteSpeed runner loads this file with require().
+let storeKind = 'starting';
 const storeReady = createStore();
-storeReady.catch((e) => console.error('Plan storage failed to start:', e));
+storeReady.then((s) => { storeKind = s.kind; }, (e) => console.error('Plan storage failed to start:', e));
 const store = {
   get kind() { return storeKind; },
   list: async () => (await storeReady).list(),
@@ -23,7 +24,6 @@ const store = {
   update: async (id, d) => (await storeReady).update(id, d),
   remove: async (id) => (await storeReady).remove(id),
 };
-let storeKind = process.env.DB_HOST ? 'mysql' : 'file';
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -129,4 +129,4 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Something went wrong.' });
 });
 
-app.listen(PORT, () => console.log(`XTRIO site on http://localhost:${PORT} (plans stored in ${store.kind})`));
+app.listen(PORT, () => console.log(`XTRIO site listening on port ${PORT}`));

@@ -4,7 +4,7 @@ Business site for XTRIO, web & app development, with a plans page and a password
 
 - Front end: [Vite](https://vite.dev), plain HTML/CSS/JS (`index.html`, `admin.html`, `src/`)
 - Server: Express (`server.js`) serves the built site and the plans API
-- Plans storage: MySQL when `DB_HOST` is set, otherwise `data/plans.json`
+- Plans storage: MySQL when `DATABASE_URL` (or `DB_HOST`) is set, otherwise `data/plans.json`
 
 ## Run locally
 
@@ -33,7 +33,8 @@ Environment variables:
 | --- | --- |
 | `ADMIN_PASSWORD` | Password for `/admin`. Use a long, unique one. Admin is disabled until it's set. |
 | `SESSION_SECRET` | Optional. Any long random string; signs the admin login cookie. |
-| `DB_HOST` | `127.0.0.1` (Hostinger MySQL from the app) |
+| `DATABASE_URL` | Set automatically by Hostinger's database wizard (`mysql://user:pass@127.0.0.1:3306/db`). Takes priority over the `DB_*` variables. |
+| `DB_HOST` | Alternative to `DATABASE_URL`: `127.0.0.1` |
 | `DB_PORT` | `3306` |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | From the MySQL database you create in hPanel |
 
