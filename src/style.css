@@ -231,3 +231,5 @@ p { margin: 0 0 1rem; }
 @media (max-width: 640px) {
   .projects { grid-template-columns: 1fr; }
 }
+.footer__mail { font-weight: 600; color: #fff !important; }
+.contact__mail a { font-size: 1.1rem; }
