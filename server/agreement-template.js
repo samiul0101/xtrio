@@ -31,6 +31,7 @@ export const AGREEMENT_DEFAULTS = {
   providerWebsite: 'xtrio.co.uk',
   providerSignatory: '',
   // Client
+  clientType: 'company', // company = a limited company; individual = a person (sole trader or operator)
   clientLegalName: '',
   clientCompanyNumber: '',
   clientRegisteredAddress: '',
@@ -81,6 +82,8 @@ export function cleanAgreement(input = {}) {
     out[k] = String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, MAX[k] || 300);
   }
   if (!['A', 'B'].includes(out.plan)) out.plan = 'A';
+  if (!['company', 'individual'].includes(out.clientType)) out.clientType = 'company';
+  if (out.clientType === 'individual') out.clientCompanyNumber = '';
   if (!['year', 'month'].includes(out.planFeePeriod)) out.planFeePeriod = 'year';
   for (const k of ['setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
     out[k] = out[k].replace(/[£p%,\s]/gi, '');
@@ -116,9 +119,12 @@ export function formatDate(iso) {
 export function renderAgreement(input, { reference = '' } = {}) {
   const a = cleanAgreement(input);
   const xtrio = `${f(a.providerName)} trading as ${f(a.providerTradingAs || 'XTRIO')}`;
-  const client = a.clientCompanyNumber
-    ? `${f(a.clientLegalName)}, a company registered in England and Wales with company number ${esc(a.clientCompanyNumber)}`
-    : f(a.clientLegalName);
+  const individual = a.clientType === 'individual';
+  const client = individual
+    ? `${f(a.clientLegalName)}, an individual running the business in their own name`
+    : a.clientCompanyNumber
+      ? `${f(a.clientLegalName)}, a company registered in England and Wales with company number ${esc(a.clientCompanyNumber)}`
+      : f(a.clientLegalName);
   const trading = a.clientTradingName && a.clientTradingName !== a.clientLegalName ? `, trading as ${esc(a.clientTradingName)}` : '';
   const period = a.planFeePeriod === 'month' ? 'month' : 'year';
   const orderFee = `${pence(a.orderFeePence)} plus ${f(a.orderFeePercent)}%`;
@@ -142,7 +148,7 @@ export function renderAgreement(input, { reference = '' } = {}) {
     <h2>Order Details</h2>
     <table class="ag-table">
       <tr><th>Provider ("XTRIO")</th><td>${xtrio}<br>${f(a.providerAddress)}<br>${f(a.providerEmail)}${a.providerWebsite ? ` · ${esc(a.providerWebsite)}` : ''}</td></tr>
-      <tr><th>Client</th><td>${client}${trading}<br>Registered or main address: ${f(a.clientRegisteredAddress)}${a.clientTradingAddress ? `<br>Trading address: ${esc(a.clientTradingAddress)}` : ''}</td></tr>
+      <tr><th>Client</th><td>${client}${trading}<br>${individual ? 'Address' : 'Registered or main address'}: ${f(a.clientRegisteredAddress)}${a.clientTradingAddress ? `<br>Trading address: ${esc(a.clientTradingAddress)}` : ''}</td></tr>
       <tr><th>Client contact</th><td>${f(a.clientSignatoryName)}${a.clientSignatoryPosition ? `, ${esc(a.clientSignatoryPosition)}` : ''}<br>${f(a.clientEmail)}${a.clientPhone ? ` · ${esc(a.clientPhone)}` : ''}</td></tr>
       <tr><th>Client website domain</th><td>${a.clientDomain ? esc(a.clientDomain) : 'To be agreed'}</td></tr>
       <tr><th>Plan</th><td>${a.plan === 'B' ? 'Plan B: no upfront setup fee, setup fee recovered from card orders' : 'Plan A: setup fee paid upfront'}</td></tr>
@@ -194,7 +200,8 @@ export function renderAgreement(input, { reference = '' } = {}) {
       <li>(d) comply with consumer protection law in its dealings with Customers, including clear pricing and delivery charges;</li>
       <li>(e) keep its admin passwords secure and tell XTRIO promptly about any unauthorised access;</li>
       <li>(f) have the right to use all Client Content, and not upload anything unlawful or that infringes anyone's rights;</li>
-      <li>(g) respond to XTRIO's reasonable requests for information and approvals in good time.</li>
+      <li>(g) respond to XTRIO's reasonable requests for information and approvals in good time;</li>
+      <li>(h) be entitled to run the business at the trading address and to use the trading name, and hold any licences, registrations and permissions the business needs, including food business registration and any premises licence.</li>
     </ul>
     <p>3.2 XTRIO is not responsible for delays or failures caused by the Client not meeting these responsibilities.</p>
   </section>
@@ -273,7 +280,8 @@ export function renderAgreement(input, { reference = '' } = {}) {
     <p>12.5 <b>Status.</b> Nothing in this Agreement creates a partnership, joint venture or employment relationship. No one else has rights under this Agreement under the Contracts (Rights of Third Parties) Act 1999.</p>
     <p>12.6 <b>Severance and waiver.</b> If any part of this Agreement is found to be invalid, the rest stays in force. A delay in enforcing a right is not a waiver of it.</p>
     <p>12.7 <b>Electronic signature.</b> The parties agree that this Agreement may be signed electronically, that an electronic signature (including a typed name and a drawn signature) is as valid as a handwritten one, and that the electronic record kept by XTRIO is evidence of signing.</p>
-    <p>12.8 <b>Disputes.</b> The parties will first try in good faith to settle any dispute by talking to each other. This Agreement and any dispute arising from it are governed by the law of England and Wales, and the courts of England and Wales have exclusive jurisdiction.</p>
+    <p>12.8 <b>Authority to sign.</b> The person signing for the Client confirms that they are entitled to enter into this Agreement for the Client, to give XTRIO the Client Content, and to connect the business's domain and Stripe account to the Platform. ${individual ? 'Where the Client is an individual, they enter into this Agreement personally and are personally responsible for its obligations, including payment, even if the business is owned by, or later run through, another person or company.' : 'If they do not have that authority, they will be personally responsible to XTRIO for the Client\'s obligations under this Agreement.'} The Client will tell XTRIO in writing within 14 days if it stops running the business or the business changes hands; until this Agreement is ended or transferred under clause 12.4, the Client remains responsible for it.</p>
+    <p>12.9 <b>Disputes.</b> The parties will first try in good faith to settle any dispute by talking to each other. This Agreement and any dispute arising from it are governed by the law of England and Wales, and the courts of England and Wales have exclusive jurisdiction.</p>
   </section>
 
   ${a.specialTerms ? `<section><h2>13. Special Terms</h2><p>The following Special Terms apply and take priority over the rest of this Agreement where they conflict:</p>${paras(a.specialTerms)}</section>` : ''}

@@ -135,11 +135,17 @@
         </div>
 
         <h3>Client</h3>
+        <label>Who is the contract with?
+          <select name="clientType">
+            <option value="company">A limited company (the company is responsible)</option>
+            <option value="individual">A person, e.g. sole trader or someone running the business (they are personally responsible)</option>
+          </select>
+        </label>
         <div class="form__row">
-          <label>Legal name (company or owner)<input name="clientLegalName" maxlength="160" placeholder="Spice Cottage Newport Ltd" /></label>
+          <label>Legal name (company, or the person's full name)<input name="clientLegalName" maxlength="160" /></label>
           <label>Company number (if a Ltd)<input name="clientCompanyNumber" maxlength="20" /></label>
         </div>
-        <label>Registered office or owner's main address<input name="clientRegisteredAddress" maxlength="300" /></label>
+        <label>Registered office, or the person's address<input name="clientRegisteredAddress" maxlength="300" /></label>
         <div class="form__row">
           <label>Trading name<input name="clientTradingName" maxlength="120" /></label>
           <label>Website domain<input name="clientDomain" maxlength="120" /></label>
