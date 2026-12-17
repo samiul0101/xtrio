@@ -9,60 +9,125 @@
   <script type="module" src="/src/admin.js"></script>
 </head>
 <body class="admin">
-  <header class="nav is-scrolled">
-    <div class="wrap nav__inner">
-      <a class="brand" href="/" aria-label="XTRIO website">
-        <img src="/brand/xtrio-icon-light.svg" alt="" width="40" height="40" />
-        <span>XTRIO <small>admin</small></span>
+  <!-- Login -->
+  <section class="login" id="login-view" hidden>
+    <form class="login__card" id="login-form">
+      <img src="/brand/xtrio-horizontal-light.svg" alt="XTRIO" class="login__logo" width="180" height="58" />
+      <h1>Admin sign in</h1>
+      <p class="login__sub">Clients, agreements and plans for XTRIO.</p>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="256" /></label>
+      <button class="btn" type="submit">Sign in</button>
+      <p class="form__note" role="status"></p>
+      <p class="login__foot">Sessions end after 2 hours of no activity. Too many wrong passwords lock sign-in for a while.</p>
+    </form>
+  </section>
+
+  <div class="app" id="app" hidden>
+    <aside class="side" id="side">
+      <a class="side__brand" href="#/overview" aria-label="Overview">
+        <img src="/brand/xtrio-horizontal-dark.svg" alt="XTRIO" width="132" height="42" />
+        <span>Admin</span>
       </a>
-      <div class="admin__bar">
-        <a href="/#plans" target="_blank" rel="noopener">View site ↗</a>
-        <button class="btn btn--sm btn--ghost" id="logout" hidden>Log out</button>
+      <nav class="side__nav" id="side-nav">
+        <a href="#/overview" data-nav="overview"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z"/></svg>Overview</a>
+        <a href="#/clients" data-nav="clients"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4m-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3m0 2c-2.3 0-7 1.2-7 3.5V19h7v-2.5c0-.9.4-1.9 1.4-2.7A10 10 0 0 0 8 13m8 0c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4"/></svg>Clients<b id="nav-clients"></b></a>
+        <a href="#/agreements" data-nav="agreements"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.5 9zM8 13h8v2H8zm0 4h5v2H8z"/></svg>Agreements<b id="nav-agreements"></b></a>
+        <a href="#/plans" data-nav="plans"><svg viewBox="0 0 24 24"><path d="M21.4 11.6 12.4 2.6A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8M6.5 8A1.5 1.5 0 1 1 8 6.5 1.5 1.5 0 0 1 6.5 8"/></svg>Plans &amp; pricing</a>
+        <span class="side__label">System</span>
+        <a href="#/activity" data-nav="activity"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3m-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z"/></svg>Activity log</a>
+        <a href="#/security" data-nav="security"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5zm0 6a2 2 0 0 1 2 2v1h1v5H9v-5h1V9a2 2 0 0 1 2-2m0 1.2a.8.8 0 0 0-.8.8v1h1.6V9a.8.8 0 0 0-.8-.8"/></svg>Security &amp; backup</a>
+      </nav>
+      <div class="side__foot">
+        <a href="/" target="_blank" rel="noopener">View website ↗</a>
+        <button type="button" id="logout">Sign out</button>
       </div>
+    </aside>
+    <div class="side__scrim" id="scrim"></div>
+
+    <div class="main">
+      <header class="top">
+        <button class="top__menu" id="menu" aria-label="Menu"><span></span><span></span><span></span></button>
+        <div class="top__title">
+          <p class="top__crumb" id="crumb"></p>
+          <h1 id="page-title">Overview</h1>
+        </div>
+        <div class="top__search">
+          <input type="search" id="search" placeholder="Search clients and agreements…" autocomplete="off" aria-label="Search" />
+          <div class="search__results" id="search-results" hidden></div>
+        </div>
+        <div class="top__actions" id="top-actions"></div>
+      </header>
+      <main class="page" id="page" tabindex="-1"></main>
     </div>
-  </header>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
 
-  <main class="wrap admin__main">
-    <!-- Login -->
-    <section id="login-view" hidden>
-      <form class="form admin__login" id="login-form">
-        <h1>Admin login</h1>
-        <label>Password<input type="password" name="password" autocomplete="current-password" required /></label>
-        <button class="btn" type="submit">Log in</button>
-        <p class="form__note" role="status"></p>
-      </form>
-    </section>
-
-    <nav class="admin__tabs" id="tabs" hidden>
-      <button type="button" data-tab="plans" class="is-active">Plans</button>
-      <button type="button" data-tab="agreements">Client agreements</button>
-    </nav>
-
-    <!-- Plans -->
-    <section id="plans-view" hidden>
-      <div class="admin__head">
-        <div>
-          <h1>Plans</h1>
-          <p>Changes show on the website straight away. Hidden plans stay here but don't show on the site.</p>
-          <p class="admin__storage" id="storage-note"></p>
-        </div>
-        <button class="btn" id="new-plan">+ Add plan</button>
+  <!-- Client edit -->
+  <dialog id="client-dialog" class="admin__dialog admin__dialog--wide">
+    <form class="form" id="client-form" novalidate>
+      <div class="ag-top">
+        <h2 id="client-title">New client</h2>
+        <button type="button" class="btn btn--sm btn--ghost" data-close>Close</button>
       </div>
-      <div class="admin__table" id="plan-rows"></div>
-    </section>
-
-    <!-- Agreements -->
-    <section id="agreements-view" hidden>
-      <div class="admin__head">
-        <div>
-          <h1>Client agreements</h1>
-          <p>Fill in the details, sign for XTRIO, then send the link by email or WhatsApp. The client reads and signs online, and the signed copy is saved here.</p>
-        </div>
-        <button class="btn" id="new-agreement">+ New agreement</button>
+      <h3>Business</h3>
+      <div class="form__row">
+        <label>Business / trading name<input name="name" required maxlength="120" /></label>
+        <label>Status<select name="status" data-options="statuses"></select></label>
       </div>
-      <div class="admin__table" id="agreement-rows"></div>
-    </section>
-  </main>
+      <div class="form__row">
+        <label>Legal name (company, or the person's full name)<input name="legalName" maxlength="160" /></label>
+        <label>Type of business<select name="industry" data-options="industries"></select></label>
+      </div>
+      <div class="form__row">
+        <label>Contract with
+          <select name="type"><option value="company">A limited company</option><option value="individual">A person (sole trader / operator)</option></select>
+        </label>
+        <label>Company number<input name="companyNumber" maxlength="20" /></label>
+      </div>
+      <label>Address<input name="address" maxlength="300" /></label>
+      <div class="form__row">
+        <label>Website<input name="website" maxlength="160" placeholder="example.co.uk" /></label>
+        <label>Where they came from<input name="source" maxlength="80" placeholder="Referral, walk-in, Google…" /></label>
+      </div>
+      <h3>Main contact</h3>
+      <div class="form__row">
+        <label>Name<input name="contactName" maxlength="120" /></label>
+        <label>Position<input name="contactRole" maxlength="80" placeholder="Owner / Director" /></label>
+      </div>
+      <div class="form__row">
+        <label>Email<input name="email" type="email" maxlength="160" /></label>
+        <label>Mobile<input name="phone" maxlength="40" /></label>
+      </div>
+      <h3>Plan and fees</h3>
+      <div class="form__row">
+        <label>Plan<select name="planId" id="client-plan"></select></label>
+        <label>Plan label<input name="planName" maxlength="80" placeholder="Plan A" /></label>
+      </div>
+      <div class="form__row ag-row3">
+        <label>Setup fee (£)<input name="setupFee" inputmode="decimal" /></label>
+        <label>Plan fee (£)<input name="planFee" inputmode="decimal" /></label>
+        <label>Per<select name="planFeePeriod"><option value="year">Year</option><option value="month">Month</option></select></label>
+      </div>
+      <div class="form__row ag-row3">
+        <label>Order fee<input name="orderFee" maxlength="60" placeholder="30p + 3%" /></label>
+        <label>Start date<input name="startDate" type="date" /></label>
+        <label>Renewal date<input name="renewalDate" type="date" /></label>
+      </div>
+      <h3>Follow-up</h3>
+      <div class="form__row">
+        <label>Next action<input name="nextAction" maxlength="200" placeholder="e.g. Chase signed agreement" /></label>
+        <label>Due<input name="nextActionDue" type="date" /></label>
+      </div>
+      <label>Tags (comma separated)<input name="tags" maxlength="300" placeholder="takeaway, newport" /></label>
+      <p class="form__note" role="status"></p>
+      <div class="admin__actions">
+        <button type="button" class="btn btn--danger" id="client-delete">Delete client</button>
+        <span></span>
+        <button type="button" class="btn btn--ghost" data-close>Cancel</button>
+        <button type="submit" class="btn">Save client</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="plan-dialog" class="admin__dialog">
     <form class="form" id="plan-form" method="dialog">
@@ -110,6 +175,10 @@
         </div>
         <button type="button" class="btn btn--sm btn--ghost" id="ag-close">Close</button>
       </div>
+
+      <label class="ag-client">Client
+        <select id="ag-client"></select>
+      </label>
 
       <div class="ag-share" id="ag-share" hidden>
         <p><b>Client signing link</b></p>
