@@ -105,7 +105,7 @@ export function clientFromAgreement(a) {
 
 /** Agreement fields pre-filled from a client, for "New agreement" on a client page. */
 export function agreementFromClient(c) {
-  const plan = /\bB\b/.test(c.planName) ? 'B' : 'A';
+  const plan = /\bC\b/.test(c.planName) ? 'C' : /\bB\b/.test(c.planName) ? 'B' : 'A';
   const fee = /^(\d+(?:\.\d+)?)p\s*\+\s*(\d+(?:\.\d+)?)%$/.exec(c.orderFee || '');
   const out = {
     clientType: c.type,
