@@ -103,13 +103,11 @@ async function mysqlStore(cfg) {
   };
 }
 
-export async function createStore() {
-  const fallback = () => fileStore(process.env.PLANS_FILE || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'data', 'plans.json'));
-  // Hostinger's MySQL wizard sets DATABASE_URL; separate DB_* variables also work.
-  let cfg = null;
-  if (process.env.DATABASE_URL) cfg = { uri: process.env.DATABASE_URL };
-  else if (process.env.DB_HOST) {
-    cfg = {
+// Hostinger's MySQL wizard sets DATABASE_URL; separate DB_* variables also work.
+export function dbConfig() {
+  if (process.env.DATABASE_URL) return { uri: process.env.DATABASE_URL };
+  if (process.env.DB_HOST) {
+    return {
       host: process.env.DB_HOST,
       port: Number(process.env.DB_PORT || 3306),
       user: process.env.DB_USER,
@@ -117,6 +115,12 @@ export async function createStore() {
       database: process.env.DB_NAME,
     };
   }
+  return null;
+}
+
+export async function createStore() {
+  const fallback = () => fileStore(process.env.PLANS_FILE || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'data', 'plans.json'));
+  const cfg = dbConfig();
   if (!cfg) return fallback();
   try {
     const store = await mysqlStore(cfg);

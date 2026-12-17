@@ -32,7 +32,7 @@ Environment variables:
 | Name | What it's for |
 | --- | --- |
 | `ADMIN_PASSWORD` | Password for `/admin`. Use a long, unique one. Admin is disabled until it's set. |
-| `SESSION_SECRET` | Optional. Any long random string; signs the admin login cookie. |
+| `ADMIN_PASSWORD_HASH` | Recommended instead of `ADMIN_PASSWORD`: run `npm run hash-password`, paste the `scrypt$…` value here and remove `ADMIN_PASSWORD`. |
 | `DATABASE_URL` | Set automatically by Hostinger's database wizard (`mysql://user:pass@127.0.0.1:3306/db`). Takes priority over the `DB_*` variables. |
 | `DB_HOST` | Alternative to `DATABASE_URL`: `127.0.0.1` |
 | `DB_PORT` | `3306` |
@@ -46,10 +46,34 @@ Every push to `main` redeploys the site.
 
 Go to `https://xtrio.co.uk/admin`, log in with `ADMIN_PASSWORD`, and click a plan to edit its name, badge, price, price note, description, features (one per line), button text and order. Untick "Show on website" to hide a plan without deleting it. Starting plans live in `server/default-plans.js` and are only used when the database is empty.
 
+## Admin dashboard
+
+`/admin` is a dashboard with a sidebar:
+
+- **Overview**: active clients, recurring revenue from plan fees, agreements waiting for signature, pipeline, a "needs attention" list (unsigned or unsent agreements, overdue follow-ups, renewals, active clients without a signed agreement), clients by stage, agreements signed per month and recent activity.
+- **Clients**: every business you work for, with status (lead, onboarding, active, paused, ended), business and contact details, plan and fees, next action and due date, tags, notes, private documents, and linked agreements. "+ Agreement" on a client page starts an agreement filled in from the client. When a client signs, their status moves to Active. On first start, a client is created for each client already in the agreements.
+- **Agreements**, **Plans & pricing**: as below.
+- **Activity log**: sign-ins (and failed ones), client, agreement and plan changes.
+- **Security & backup**: signed-in devices (sign any of them out), failed sign-ins, and a JSON backup download.
+
+Security: each sign-in gets a random 256-bit session key in an HttpOnly, SameSite=Strict cookie (Secure on HTTPS). Only its SHA-256 hash is stored (`admin_sessions` table). Sessions end after 2 hours idle or 12 hours. 5 wrong passwords from one IP lock sign-in for 15 minutes (doubling each time), with a limit of 30 failures overall per 15 minutes. Every admin change needs the `X-XTRIO-Admin` header, which other sites can't send. Code: `server/auth.js`, `server/admin-routes.js`, `server/clients.js`, `server/collection.js` (tables `clients`, `admin_sessions`, `admin_activity`, `admin_settings`, created automatically).
+
+## Client agreements
+
+`/admin` → **Client agreements**: create a service agreement for a client (website, ordering app and Stripe Connect payments, under the law of England and Wales), fill in the client, plan and fees, then **Sign & get link**. That signs it for XTRIO and gives a private link (`/agreement/<token>`) with WhatsApp and email buttons. The client reads it on their phone or computer, fills in their business details (step 1), uploads a photo of their passport or driving licence and optional proof of address (step 2), then draws a signature and signs (step 3). The signed copy (text snapshot, SHA-256 fingerprint, time, IP address, browser, signature image) is saved in the `agreements` table and can't be edited or deleted. Either side can print or save it as a PDF from the link.
+
+- Template and clause text: `server/agreement-template.js` (bump `AGREEMENT_VERSION` when you change the wording; signed agreements keep the text they were signed with)
+- Storage: `server/agreements.js` (MySQL, or `data/agreements.json` without a database)
+- ID documents: `server/agreement-files.js`. Stored in the `agreement_files` table (or `data/uploads/`), never in the public site folder, and only served to a logged-in admin. JPG, PNG, WebP or PDF up to 6 MB, checked by file content. Keep them for the agreement plus 6 years, then delete them from the agreement in `/admin`.
+- First-run draft (Spice Cottage): `server/seed-agreements.js`
+- Signing page: `agreement.html`, `src/agreement.js`, `src/agreement.css`
+
+Have a solicitor review the template before relying on it.
+
 ## Where things live
 
 - `index.html`: page content (hero, services, our work, process, plans, contact)
-- `admin.html`, `src/admin.js`, `src/admin.css`: plans admin
+- `admin.html`, `src/admin.js`, `src/admin.css`: admin dashboard
 - `src/style.css`: styles; brand colours are CSS variables at the top
 - `src/main.js`: menu, scroll effects, plans loading, contact form
 - `server.js`, `server/`: Express server, auth, plans storage
