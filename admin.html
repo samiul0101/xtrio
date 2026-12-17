@@ -166,6 +166,25 @@
       </div>
     </form>
   </dialog>
+  <dialog id="def-dialog" class="admin__dialog admin__dialog--wide">
+    <form class="form" id="def-form" novalidate>
+      <div class="ag-top">
+        <div>
+          <h2>Default prices for new agreements</h2>
+          <p class="ag-meta">New agreements start with these. You can still change any price for each client. Agreements already made don't change.</p>
+        </div>
+        <button type="button" class="btn btn--sm btn--ghost" id="def-close">Close</button>
+      </div>
+      <div class="def-grid" id="def-fields"></div>
+      <p class="form__note" role="status"></p>
+      <div class="admin__actions">
+        <button type="button" class="btn btn--ghost btn--sm" id="def-reset">Back to original prices</button>
+        <span></span>
+        <button type="submit" class="btn">Save default prices</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="ag-dialog" class="admin__dialog admin__dialog--wide">
     <form class="form" id="ag-form" novalidate>
       <div class="ag-top">
@@ -245,21 +264,38 @@
           <label>Setup fee (£)<input name="setupFee" inputmode="decimal" placeholder="e.g. 499" /></label>
           <label>Plan B: extra per card order (p)<input name="setupRecoveryPence" inputmode="decimal" /></label>
         </div>
-        <div class="form__row">
-          <label>Plan fee (£)<input name="planFee" inputmode="decimal" /></label>
-          <label>Plan fee per
-            <select name="planFeePeriod"><option value="year">Year</option><option value="month">Month</option></select>
+        <p class="ag-hint">Plans A and B</p>
+        <div class="form__row ag-row3">
+          <label>Yearly fee (£)<input name="planFee" inputmode="decimal" /></label>
+          <label>Or monthly fee (£)<input name="monthlyFee" inputmode="decimal" /></label>
+          <label>Client pays
+            <select name="planFeePeriod"><option value="year">Yearly</option><option value="month">Monthly</option></select>
           </label>
         </div>
         <div class="form__row">
-          <label>Order fee (p per order)<input name="orderFeePence" inputmode="decimal" /></label>
-          <label>Order fee (% of order)<input name="orderFeePercent" inputmode="decimal" /></label>
+          <label>Commission: pence per online order<input name="orderFeePence" inputmode="decimal" /></label>
+          <label>Commission: % of order<input name="orderFeePercent" inputmode="decimal" /></label>
         </div>
+        <div class="form__row ag-row3">
+          <label>Monthly cap (£, empty = no cap)<input name="orderFeeCap" inputmode="decimal" /></label>
+          <label>Free months (no commission)<input name="freeMonths" inputmode="numeric" /></label>
+          <label>Phone app work (£)<input name="appWorkPrice" inputmode="decimal" placeholder="Quote" /></label>
+        </div>
+        <p class="ag-hint">Plan C</p>
         <div class="form__row ag-row3">
           <label>Plan C commission (%)<input name="allInPercent" inputmode="decimal" /></label>
           <label>Plan C peak % (Fri, Sat, after 10pm)<input name="allInPeakPercent" inputmode="decimal" /></label>
           <label>Plan C phone service hours<input name="callHours" maxlength="120" /></label>
         </div>
+        <p class="ag-hint">All plans</p>
+        <div class="form__row ag-row3">
+          <label>Commission counts delivery charge?
+            <select name="feeIncludesDelivery"><option value="yes">Yes, include it</option><option value="no">No, food total only</option></select>
+          </label>
+          <label>Small changes included (hours a month)<input name="supportHoursMonth" inputmode="numeric" /></label>
+          <label>Urgent faults looked at within (hours)<input name="urgentHours" inputmode="numeric" /></label>
+        </div>
+        <label>Support hours<input name="supportTimes" maxlength="120" /></label>
         <div class="form__row ag-row3">
           <label>Minimum term (months)<input name="minimumTermMonths" inputmode="numeric" /></label>
           <label>Notice after that (days)<input name="noticeDays" inputmode="numeric" /></label>
@@ -270,8 +306,13 @@
         <p class="ag-hint">Only charged if the client asks for these when leaving. Data export is always free.</p>
         <div class="form__row ag-row3">
           <label>Domain transfer (£)<input name="domainTransferFee" inputmode="decimal" /></label>
+          <label>Copy of website code
+            <select name="codeOption"><option value="buy">Client may buy a copy</option><option value="none">No copy, site switched off</option></select>
+          </label>
           <label>Copy of website code (£)<input name="codeBuyoutFee" inputmode="decimal" /></label>
-          <label>Code free after (months)<input name="codeFreeAfterMonths" inputmode="numeric" /></label>
+        </div>
+        <div class="form__row">
+          <label>Code copy free after (months)<input name="codeFreeAfterMonths" inputmode="numeric" /></label>
         </div>
         <div class="form__row">
           <label>App store transfer (£ per app)<input name="appTransferFee" inputmode="decimal" /></label>

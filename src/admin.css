@@ -282,3 +282,5 @@ a.stat:hover { border-color: var(--blue-500); box-shadow: var(--shadow); }
   .docs li { grid-template-columns: auto 1fr; }
   .docs__acts { grid-column: 2; }
 }
+.def-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9rem 1rem; }
+@media (max-width: 700px) { .def-grid { grid-template-columns: 1fr 1fr; } }
