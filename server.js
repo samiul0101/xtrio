@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './server/store.js';
+import { ADDED_PLANS } from './server/default-plans.js';
 import { createAuth } from './server/auth.js';
 import { lazyCollection } from './server/collection.js';
 import { mountAdminRoutes } from './server/admin-routes.js';
@@ -26,6 +27,16 @@ const store = {
   update: async (id, d) => (await storeReady).update(id, d),
   remove: async (id) => (await storeReady).remove(id),
 };
+// Add plans introduced after launch (e.g. Plan C) to an existing database, once.
+const planSettings = lazyCollection('admin_settings');
+storeReady.then(async (s) => {
+  for (const p of ADDED_PLANS) {
+    const key = `plan-added:${p.name}`;
+    if (await planSettings.get(key)) continue;
+    if (!(await s.list()).some((x) => x.name.toLowerCase() === p.name.toLowerCase())) await s.create(p);
+    await planSettings.put({ id: key, createdAt: new Date().toISOString() });
+  }
+}).catch((e) => console.error('Adding new plans failed:', e.message));
 const agreementsReady = createAgreementStore();
 agreementsReady.catch((e) => console.error('Agreement storage failed to start:', e));
 const filesReady = createFileStore();
