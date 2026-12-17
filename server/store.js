@@ -73,6 +73,7 @@ function fileStore(file) {
 async function mysqlStore(cfg) {
   const mysql = await import('mysql2/promise');
   const pool = mysql.createPool({ ...cfg, connectionLimit: 5, waitForConnections: true });
+  await pool.query('SELECT 1');
   await pool.query(`CREATE TABLE IF NOT EXISTS plans (
     id VARCHAR(24) PRIMARY KEY,
     data JSON NOT NULL,
@@ -103,15 +104,27 @@ async function mysqlStore(cfg) {
 }
 
 export async function createStore() {
-  if (process.env.DB_HOST) {
-    return mysqlStore({
+  const fallback = () => fileStore(process.env.PLANS_FILE || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'data', 'plans.json'));
+  // Hostinger's MySQL wizard sets DATABASE_URL; separate DB_* variables also work.
+  let cfg = null;
+  if (process.env.DATABASE_URL) cfg = { uri: process.env.DATABASE_URL };
+  else if (process.env.DB_HOST) {
+    cfg = {
       host: process.env.DB_HOST,
       port: Number(process.env.DB_PORT || 3306),
       user: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-    });
+    };
   }
-  return fileStore(process.env.PLANS_FILE || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'data', 'plans.json'));
+  if (!cfg) return fallback();
+  try {
+    const store = await mysqlStore(cfg);
+    console.log('Plans database connected (MySQL)');
+    return store;
+  } catch (e) {
+    // Keep the site up if the database is unreachable; log why.
+    console.error(`MySQL connection failed, using file storage instead: ${e.code || ''} ${e.message}`);
+    return fallback();
+  }
 }
-
