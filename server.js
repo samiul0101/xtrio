@@ -5,16 +5,15 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './server/store.js';
+import { createAuth } from './server/auth.js';
+import { lazyCollection } from './server/collection.js';
+import { mountAdminRoutes } from './server/admin-routes.js';
 import { createAgreementStore, newAgreement } from './server/agreements.js';
 import { createFileStore, newFileRecord, sniffType, FILE_KINDS, MAX_FILE_BYTES, MAX_FILES_PER_AGREEMENT } from './server/agreement-files.js';
 import { renderAgreement, cleanAgreement, missingFields, missingClientFields, CLIENT_FIELDS, AGREEMENT_VERSION } from './server/agreement-template.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update(`xtrio:${ADMIN_PASSWORD}`).digest('hex');
-const COOKIE = 'xtrio_admin';
-const SESSION_HOURS = 12;
 
 // No top-level await: Hostinger's LiteSpeed runner loads this file with require().
 let storeKind = 'starting';
@@ -48,37 +47,25 @@ app.use((req, res, next) => {
   next();
 });
 
-/* ---------- auth helpers ---------- */
-const sign = (v) => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
-const safeEqual = (a, b) => {
-  const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
-};
-function readCookie(req, name) {
-  const m = (req.headers.cookie || '').split(';').map((s) => s.trim()).find((s) => s.startsWith(`${name}=`));
-  return m ? decodeURIComponent(m.slice(name.length + 1)) : '';
+/* ---------- admin auth ---------- */
+const activity = lazyCollection('admin_activity');
+let logCount = 0;
+/** Write an entry to the admin activity log. Never fails the request. */
+async function log(type, { ip = '', detail = '', ref = '' } = {}) {
+  try {
+    await activity.put({ id: `${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}`, type, detail: String(detail).slice(0, 300), ref: String(ref).slice(0, 64), ip, createdAt: new Date().toISOString() });
+    if (++logCount % 50 === 0) await activity.trim(2000);
+  } catch (e) { console.error('Activity log failed:', e.message); }
 }
-function isAdmin(req) {
-  if (!ADMIN_PASSWORD) return false;
-  const [exp, sig] = readCookie(req, COOKIE).split('.');
-  return Boolean(exp && sig && Number(exp) > Date.now() && safeEqual(sig, sign(exp)));
-}
+const auth = createAuth({ log });
+app.use('/api', auth.session);
+const isAdmin = (req) => Boolean(req.session);
 function requireAdmin(req, res, next) {
-  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin is not set up. Add ADMIN_PASSWORD on the server.' });
-  if (!isAdmin(req)) return res.status(401).json({ error: 'Please log in.' });
+  if (!auth.configured) return res.status(503).json({ error: 'Admin is not set up. Add ADMIN_PASSWORD on the server.' });
+  if (!req.session) return res.status(401).json({ error: 'Please log in.' });
+  // Cross-site request protection on top of SameSite cookies: browsers can't add this header cross-site without CORS.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.get('x-xtrio-admin') !== '1') return res.status(403).json({ error: 'Request blocked.' });
   next();
-}
-const cookieOpts = (req, maxAgeSec) =>
-  `Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSec}${req.secure ? '; Secure' : ''}`;
-
-// Simple login throttle: 10 tries per 15 minutes per IP
-const attempts = new Map();
-function throttled(ip) {
-  const now = Date.now();
-  const a = attempts.get(ip) || { n: 0, t: now };
-  if (now - a.t > 15 * 60 * 1000) { a.n = 0; a.t = now; }
-  a.n += 1; attempts.set(ip, a);
-  return a.n > 10;
 }
 
 /* ---------- public API ---------- */
@@ -90,43 +77,46 @@ app.get('/api/plans', async (_req, res, next) => {
 });
 
 /* ---------- admin API ---------- */
-app.post('/api/admin/login', (req, res) => {
-  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin is not set up. Add ADMIN_PASSWORD on the server.' });
-  if (throttled(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
-  if (!safeEqual(req.body?.password ?? '', ADMIN_PASSWORD)) return res.status(401).json({ error: 'Wrong password.' });
-  attempts.delete(req.ip);
-  const exp = String(Date.now() + SESSION_HOURS * 3600 * 1000);
-  res.set('Set-Cookie', `${COOKIE}=${exp}.${sign(exp)}; ${cookieOpts(req, SESSION_HOURS * 3600)}`).json({ ok: true });
+app.post('/api/admin/login', (req, res, next) => {
+  if (req.get('x-xtrio-admin') !== '1') return res.status(403).json({ error: 'Request blocked.' });
+  auth.login(req, res).catch(next);
 });
-app.post('/api/admin/logout', (req, res) => {
-  res.set('Set-Cookie', `${COOKIE}=; ${cookieOpts(req, 0)}`).json({ ok: true });
-});
-app.get('/api/admin/me', (req, res) => res.json({ loggedIn: isAdmin(req), configured: Boolean(ADMIN_PASSWORD), storage: store.kind }));
+app.post('/api/admin/logout', (req, res, next) => auth.logout(req, res).catch(next));
+app.get('/api/admin/me', (req, res) => res.json({
+  loggedIn: isAdmin(req), configured: auth.configured, storage: store.kind, passwordHashed: auth.usingHash,
+  session: req.session ? { createdAt: req.session.createdAt, expiresAt: new Date(req.session.expiresAt).toISOString(), idleMinutes: auth.limits.IDLE_MS / 60e3 } : null,
+}));
 
 app.get('/api/admin/plans', requireAdmin, async (_req, res, next) => {
   try { res.json(await store.list()); } catch (e) { next(e); }
 });
 app.post('/api/admin/plans', requireAdmin, async (req, res, next) => {
-  try { res.status(201).json(await store.create(req.body)); } catch (e) { next(e); }
+  try { const p = await store.create(req.body); await log('plan.created', { ip: req.ip, ref: p.id, detail: p.name }); res.status(201).json(p); } catch (e) { next(e); }
 });
 app.put('/api/admin/plans/:id', requireAdmin, async (req, res, next) => {
   try {
     const p = await store.update(req.params.id, req.body);
+    if (p) await log('plan.updated', { ip: req.ip, ref: p.id, detail: p.name });
     return p ? res.json(p) : res.status(404).json({ error: 'Plan not found.' });
   } catch (e) { next(e); }
 });
 app.delete('/api/admin/plans/:id', requireAdmin, async (req, res, next) => {
   try {
-    return (await store.remove(req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: 'Plan not found.' });
+    const gone = await store.remove(req.params.id);
+    if (gone) await log('plan.deleted', { ip: req.ip, ref: req.params.id });
+    return gone ? res.json({ ok: true }) : res.status(404).json({ error: 'Plan not found.' });
   } catch (e) { next(e); }
 });
 
+
+/* ---------- clients, overview, activity, security ---------- */
+const admin = mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans: store, agreementsReady, filesReady });
 
 /* ---------- client agreements ---------- */
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const agreementHtml = (rec) => renderAgreement(rec.data, { reference: rec.reference });
 const summary = (r) => ({
-  id: r.id, token: r.token, reference: r.reference, status: r.status,
+  id: r.id, token: r.token, reference: r.reference, status: r.status, clientId: r.clientId || null,
   client: r.data.clientTradingName || r.data.clientLegalName || 'Untitled client',
   legalName: r.data.clientLegalName, plan: r.data.plan,
   createdAt: r.createdAt, updatedAt: r.updatedAt, sentAt: r.sentAt,
@@ -152,7 +142,10 @@ app.post('/api/admin/agreements', requireAdmin, async (req, res, next) => {
     const last = (await s.list())[0]?.data || {};
     const mine = Object.fromEntries(Object.entries(last).filter(([k]) => k.startsWith('provider')));
     const rec = newAgreement({ ...mine, ...(req.body?.data || {}) });
-    res.status(201).json(adminView(await s.put(rec)));
+    if (typeof req.body?.clientId === 'string' && await admin.clients.get(req.body.clientId)) rec.clientId = req.body.clientId;
+    await s.put(rec);
+    await log('agreement.created', { ip: req.ip, ref: rec.id, detail: rec.reference });
+    res.status(201).json(adminView(rec));
   } catch (e) { next(e); }
 });
 app.get('/api/admin/agreements/:id', requireAdmin, withAgreement(async (_req, res, rec) => res.json({ ...adminView(rec), files: await (await filesReady).list(rec.id) })));
@@ -186,21 +179,31 @@ app.post('/api/admin/agreements/:id/send', requireAdmin, withAgreement(async (re
   rec.sentAt = rec.sentAt || new Date().toISOString();
   rec.providerSignature = { name: signer, signedAt: new Date().toISOString() };
   rec.updatedAt = new Date().toISOString();
-  res.json(adminView(await s.put(rec)));
+  await s.put(rec);
+  await log('agreement.sent', { ip: req.ip, ref: rec.id, detail: `${rec.reference} · ${summary(rec).client}` });
+  res.json(adminView(rec));
 }));
-app.post('/api/admin/agreements/:id/cancel', requireAdmin, withAgreement(async (_req, res, rec, s) => {
+app.post('/api/admin/agreements/:id/cancel', requireAdmin, withAgreement(async (req, res, rec, s) => {
   if (rec.status === 'signed') return res.status(409).json({ error: 'A signed agreement can\'t be cancelled here. End it by written notice under clause 9.' });
   rec.status = 'cancelled'; rec.updatedAt = new Date().toISOString();
-  res.json(adminView(await s.put(rec)));
+  await s.put(rec);
+  await log('agreement.withdrawn', { ip: req.ip, ref: rec.id, detail: rec.reference });
+  res.json(adminView(rec));
 }));
-app.post('/api/admin/agreements/:id/copy', requireAdmin, withAgreement(async (_req, res, rec, s) => {
-  res.status(201).json(adminView(await s.put(newAgreement(rec.data))));
+app.post('/api/admin/agreements/:id/copy', requireAdmin, withAgreement(async (req, res, rec, s) => {
+  const copy = newAgreement(rec.data);
+  if (rec.clientId) copy.clientId = rec.clientId;
+  await s.put(copy);
+  await log('agreement.created', { ip: req.ip, ref: copy.id, detail: `${copy.reference} (copy of ${rec.reference})` });
+  res.status(201).json(adminView(copy));
 }));
-app.delete('/api/admin/agreements/:id', requireAdmin, withAgreement(async (_req, res, rec, s) => {
+app.delete('/api/admin/agreements/:id', requireAdmin, withAgreement(async (req, res, rec, s) => {
   if (rec.status === 'signed') return res.status(409).json({ error: 'Signed agreements are kept as your record and can\'t be deleted.' });
   const files = await filesReady;
   for (const f of await files.list(rec.id)) await files.remove(f.id);
-  await s.remove(rec.id); res.json({ ok: true });
+  await s.remove(rec.id);
+  await log('agreement.deleted', { ip: req.ip, detail: rec.reference });
+  res.json({ ok: true });
 }));
 
 // Public: the client opens their link, reads and signs.
@@ -250,6 +253,7 @@ app.post('/api/agreements/:token/files', express.raw({ type: () => true, limit: 
     const files = await filesReady;
     if ((await files.list(rec.id)).length >= MAX_FILES_PER_AGREEMENT) return res.status(400).json({ error: 'Too many documents. Remove one first.' });
     const f = await files.add(newFileRecord(rec.id, kind, mime, req.query.name, buf.length), buf);
+    await log('agreement.document', { ip: req.ip, ref: rec.id, detail: `${rec.reference} · client uploaded ${FILE_KINDS[kind]}` });
     res.status(201).json({ id: f.id, kind: f.kind, name: f.name, size: f.size });
   } catch (e) { next(e); }
 });
@@ -296,6 +300,8 @@ app.post('/api/agreements/:token/sign', async (req, res, next) => {
     rec.status = 'signed';
     rec.updatedAt = rec.signature.signedAt;
     await s.put(rec);
+    await log('agreement.signed', { ip: req.ip, ref: rec.id, detail: `${rec.reference} · signed by ${name}` });
+    await admin.onAgreementSigned(rec).catch((e) => console.error('Client update after signing failed:', e.message));
     res.json({ ok: true, signedAt: rec.signature.signedAt });
   } catch (e) { next(e); }
 });
