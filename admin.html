@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>XTRIO admin | Plans</title>
+  <title>XTRIO admin</title>
   <link rel="icon" href="/brand/xtrio-icon-light.svg" type="image/svg+xml" />
   <script type="module" src="/src/admin.js"></script>
 </head>
@@ -33,6 +33,11 @@
       </form>
     </section>
 
+    <nav class="admin__tabs" id="tabs" hidden>
+      <button type="button" data-tab="plans" class="is-active">Plans</button>
+      <button type="button" data-tab="agreements">Client agreements</button>
+    </nav>
+
     <!-- Plans -->
     <section id="plans-view" hidden>
       <div class="admin__head">
@@ -44,6 +49,18 @@
         <button class="btn" id="new-plan">+ Add plan</button>
       </div>
       <div class="admin__table" id="plan-rows"></div>
+    </section>
+
+    <!-- Agreements -->
+    <section id="agreements-view" hidden>
+      <div class="admin__head">
+        <div>
+          <h1>Client agreements</h1>
+          <p>Fill in the details, sign for XTRIO, then send the link by email or WhatsApp. The client reads and signs online, and the signed copy is saved here.</p>
+        </div>
+        <button class="btn" id="new-agreement">+ New agreement</button>
+      </div>
+      <div class="admin__table" id="agreement-rows"></div>
     </section>
   </main>
 
@@ -81,6 +98,117 @@
         <span></span>
         <button type="button" class="btn btn--ghost" id="cancel-plan">Cancel</button>
         <button type="submit" class="btn" value="save">Save plan</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="ag-dialog" class="admin__dialog admin__dialog--wide">
+    <form class="form" id="ag-form" novalidate>
+      <div class="ag-top">
+        <div>
+          <h2 id="ag-title">Agreement</h2>
+          <p class="ag-meta" id="ag-meta"></p>
+        </div>
+        <button type="button" class="btn btn--sm btn--ghost" id="ag-close">Close</button>
+      </div>
+
+      <div class="ag-share" id="ag-share" hidden>
+        <p><b>Client signing link</b></p>
+        <input id="ag-link" readonly />
+        <div class="ag-share__btns">
+          <button type="button" class="btn btn--sm" id="ag-copy">Copy link</button>
+          <a class="btn btn--sm btn--ghost" id="ag-wa" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="btn btn--sm btn--ghost" id="ag-mail">Email</a>
+          <a class="btn btn--sm btn--ghost" id="ag-open" target="_blank" rel="noopener">Open</a>
+        </div>
+      </div>
+
+      <fieldset id="ag-fields">
+        <h3>Your details (XTRIO)</h3>
+        <div class="form__row">
+          <label>Your full legal name<input name="providerName" maxlength="120" placeholder="As on your ID" /></label>
+          <label>Trading as<input name="providerTradingAs" maxlength="80" /></label>
+        </div>
+        <label>Your business address<input name="providerAddress" maxlength="300" /></label>
+        <div class="form__row">
+          <label>Email for notices<input name="providerEmail" type="email" maxlength="160" /></label>
+          <label>Website<input name="providerWebsite" maxlength="120" /></label>
+        </div>
+
+        <h3>Client</h3>
+        <p class="ag-hint">Optional. The client fills in or corrects these on the signing page before they sign.</p>
+        <label>Who is the contract with?
+          <select name="clientType">
+            <option value="company">A limited company (the company is responsible)</option>
+            <option value="individual">A person, e.g. sole trader or someone running the business (they are personally responsible)</option>
+          </select>
+        </label>
+        <div class="form__row">
+          <label>Legal name (company, or the person's full name)<input name="clientLegalName" maxlength="160" /></label>
+          <label>Company number (if a Ltd)<input name="clientCompanyNumber" maxlength="20" /></label>
+        </div>
+        <label>Registered office, or the person's address<input name="clientRegisteredAddress" maxlength="300" /></label>
+        <div class="form__row">
+          <label>Trading name<input name="clientTradingName" maxlength="120" /></label>
+          <label>Website domain<input name="clientDomain" maxlength="120" /></label>
+        </div>
+        <label>Trading address<input name="clientTradingAddress" maxlength="300" /></label>
+        <div class="form__row">
+          <label>Person signing<input name="clientSignatoryName" maxlength="120" /></label>
+          <label>Their position<input name="clientSignatoryPosition" maxlength="80" placeholder="Director / Owner" /></label>
+        </div>
+        <div class="form__row">
+          <label>Client email<input name="clientEmail" type="email" maxlength="160" /></label>
+          <label>Client mobile (for WhatsApp)<input name="clientPhone" maxlength="40" /></label>
+        </div>
+
+        <h3>Plan and fees</h3>
+        <div class="form__row">
+          <label>Plan
+            <select name="plan">
+              <option value="A">Plan A: setup fee paid upfront</option>
+              <option value="B">Plan B: setup fee recovered per card order</option>
+            </select>
+          </label>
+          <label>Start date<input name="startDate" type="date" /></label>
+        </div>
+        <div class="form__row">
+          <label>Setup fee (£)<input name="setupFee" inputmode="decimal" placeholder="e.g. 499" /></label>
+          <label>Plan B: extra per card order (p)<input name="setupRecoveryPence" inputmode="decimal" /></label>
+        </div>
+        <div class="form__row">
+          <label>Plan fee (£)<input name="planFee" inputmode="decimal" /></label>
+          <label>Plan fee per
+            <select name="planFeePeriod"><option value="year">Year</option><option value="month">Month</option></select>
+          </label>
+        </div>
+        <div class="form__row">
+          <label>Order fee (p per order)<input name="orderFeePence" inputmode="decimal" /></label>
+          <label>Order fee (% of order)<input name="orderFeePercent" inputmode="decimal" /></label>
+        </div>
+        <div class="form__row ag-row3">
+          <label>Minimum term (months)<input name="minimumTermMonths" inputmode="numeric" /></label>
+          <label>Notice after that (days)<input name="noticeDays" inputmode="numeric" /></label>
+          <label>Invoices due in (days)<input name="paymentDays" inputmode="numeric" /></label>
+        </div>
+
+        <h3>What's included</h3>
+        <label>Services (one per line)<textarea name="services" rows="6"></textarea></label>
+        <label>Running costs passed on at cost (one per line)<textarea name="runningCosts" rows="4"></textarea></label>
+        <label>Special terms (optional, these override the standard terms)<textarea name="specialTerms" rows="3" placeholder="e.g. First 3 months' plan fee free."></textarea></label>
+      </fieldset>
+
+      <div class="ag-signed" id="ag-signed" hidden></div>
+      <div class="ag-docs" id="ag-docs" hidden></div>
+
+      <p class="form__note" role="status"></p>
+      <div class="admin__actions">
+        <button type="button" class="btn btn--danger" id="ag-delete">Delete</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="ag-cancel">Withdraw</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="ag-dup">Make a copy</button>
+        <span></span>
+        <button type="button" class="btn btn--ghost" id="ag-preview">Preview</button>
+        <button type="button" class="btn btn--ghost" id="ag-save">Save</button>
+        <button type="button" class="btn" id="ag-send">Sign &amp; get link</button>
       </div>
     </form>
   </dialog>

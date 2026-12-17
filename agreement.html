@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Service agreement | XTRIO</title>
+  <link rel="icon" href="/brand/xtrio-icon-light.svg" type="image/svg+xml" />
+  <script type="module" src="/src/agreement.js"></script>
+</head>
+<body class="sign-page">
+  <header class="nav is-scrolled">
+    <div class="wrap nav__inner">
+      <a class="brand" href="/" aria-label="XTRIO website">
+        <img src="/brand/xtrio-icon-light.svg" alt="" width="40" height="40" />
+        <span>XTRIO</span>
+      </a>
+      <button class="btn btn--sm btn--ghost" id="print" type="button" hidden>Download / print</button>
+    </div>
+  </header>
+  <main class="wrap sign-main">
+    <p class="sign-banner" id="banner" role="status">Loading your agreement…</p>
+    <div class="sign-paper" id="paper" hidden>
+      <div id="doc"></div>
+      <div class="sigs" id="sigs"></div>
+    </div>
+
+    <form class="form sign-form" id="details-form" hidden novalidate>
+      <h2>Step 1: Your business details</h2>
+      <p>Please fill in or check your details. They go into the agreement above.</p>
+      <label>Who is the agreement with?
+        <select name="clientType">
+          <option value="individual">Me personally (sole trader, or I run the business)</option>
+          <option value="company">My limited company</option>
+        </select>
+      </label>
+      <div class="form__row">
+        <label><span data-label-legal>Your full legal name</span><input name="clientLegalName" maxlength="160" required /></label>
+        <label data-company>Company number<input name="clientCompanyNumber" maxlength="20" placeholder="8 digits, from Companies House" /></label>
+      </div>
+      <label><span data-label-address>Your home or main address</span><input name="clientRegisteredAddress" maxlength="300" required autocomplete="street-address" /></label>
+      <div class="form__row">
+        <label>Business trading name<input name="clientTradingName" maxlength="120" required placeholder="e.g. Spice Cottage" /></label>
+        <label>Business address<input name="clientTradingAddress" maxlength="300" /></label>
+      </div>
+      <div class="form__row">
+        <label>Your full name (person signing)<input name="clientSignatoryName" maxlength="120" required autocomplete="name" /></label>
+        <label>Your position<input name="clientSignatoryPosition" maxlength="80" placeholder="Owner / Director" /></label>
+      </div>
+      <div class="form__row">
+        <label>Email (for notices under the agreement)<input type="email" name="clientEmail" maxlength="160" required autocomplete="email" /></label>
+        <label>Mobile<input name="clientPhone" maxlength="40" autocomplete="tel" /></label>
+      </div>
+      <p class="form__note" role="status"></p>
+      <button class="btn" type="submit">Save details and update agreement</button>
+    </form>
+
+    <form class="form sign-form" id="docs-form" hidden novalidate>
+      <h2>Step 2: Confirm your identity</h2>
+      <p>Because you are agreeing to pay for a service, XTRIO needs to check who is signing. Please upload a clear photo of your <b>passport or driving licence</b> (photo page or front). Proof of address is optional: a utility bill, council tax bill or bank statement from the last 3 months.</p>
+      <div class="docs">
+        <label class="doc-pick">Photo ID (required)<input type="file" data-kind="id" accept="image/*,application/pdf" /></label>
+        <label class="doc-pick">Proof of address (optional)<input type="file" data-kind="address" accept="image/*,application/pdf" /></label>
+      </div>
+      <ul class="doc-list" id="doc-list"></ul>
+      <details class="privacy">
+        <summary>How we use your documents</summary>
+        <p>{provider} uses your ID and proof of address only to confirm who is entering into this agreement and to protect both parties if there is a dispute. The legal basis is our legitimate interest in knowing who we contract with (UK GDPR Article 6(1)(f)). Your documents are stored privately, are not shared with anyone else, and can only be seen by XTRIO. They are kept for as long as the agreement lasts and then for 6 years (the time limit for contract claims), then deleted. You can ask to see, correct or delete your data, or complain, by emailing {email}. You can also complain to the Information Commissioner's Office (ico.org.uk).</p>
+      </details>
+      <p class="form__note" role="status"></p>
+    </form>
+
+    <form class="form sign-form" id="sign-form" hidden novalidate>
+      <h2>Step 3: Sign</h2>
+      <p>Please read the whole agreement above, then draw your signature and press Sign.</p>
+      <div class="pad-wrap">
+        Signature
+        <canvas class="pad" id="pad" aria-label="Draw your signature here with your finger or mouse"></canvas>
+        <div class="pad-tools"><span>Draw with your finger or mouse</span><button type="button" id="clear">Clear</button></div>
+      </div>
+      <label class="check"><input type="checkbox" name="agree" /> <span>I have read and agree to this agreement, and I agree to sign it electronically.</span></label>
+      <label class="check"><input type="checkbox" name="privacy" /> <span>I have read how my documents are used, above.</span></label>
+      <label class="check"><input type="checkbox" name="authority" /> <span id="authority-text">I confirm I am entitled to sign this agreement for the client named above.</span></label>
+      <p class="form__note" role="status"></p>
+      <button class="btn" type="submit">Sign agreement</button>
+    </form>
+    <div class="sign-actions no-print" id="after" hidden>
+      <button class="btn" type="button" id="print2">Download / print a copy</button>
+    </div>
+  </main>
+</body>
+</html>
