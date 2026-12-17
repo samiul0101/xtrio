@@ -266,6 +266,18 @@
           <label>Invoices due in (days)<input name="paymentDays" inputmode="numeric" /></label>
         </div>
 
+        <h3>Exit and transfer charges</h3>
+        <p class="ag-hint">Only charged if the client asks for these when leaving. Data export is always free.</p>
+        <div class="form__row ag-row3">
+          <label>Domain transfer (£)<input name="domainTransferFee" inputmode="decimal" /></label>
+          <label>Copy of website code (£)<input name="codeBuyoutFee" inputmode="decimal" /></label>
+          <label>Code free after (months)<input name="codeFreeAfterMonths" inputmode="numeric" /></label>
+        </div>
+        <div class="form__row">
+          <label>App store transfer (£ per app)<input name="appTransferFee" inputmode="decimal" /></label>
+          <label>Hourly rate for extra work (£)<input name="hourlyRate" inputmode="decimal" /></label>
+        </div>
+
         <h3>What's included</h3>
         <label>Services (one per line)<textarea name="services" rows="6"></textarea></label>
         <label>Running costs passed on at cost (one per line)<textarea name="runningCosts" rows="4"></textarea></label>

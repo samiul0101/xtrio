@@ -54,6 +54,12 @@ export const AGREEMENT_DEFAULTS = {
   planFee: '299',
   planFeePeriod: 'year',
   startDate: '',
+  // Exit and transfer charges (only when the client asks for them)
+  domainTransferFee: '50',
+  codeBuyoutFee: '995',
+  codeFreeAfterMonths: '36',
+  appTransferFee: '250',
+  hourlyRate: '25',
   minimumTermMonths: '12',
   noticeDays: '30',
   paymentDays: '14',
@@ -103,7 +109,7 @@ export function cleanAgreement(input = {}) {
   if (!['company', 'individual'].includes(out.clientType)) out.clientType = 'company';
   if (out.clientType === 'individual') out.clientCompanyNumber = '';
   if (!['year', 'month'].includes(out.planFeePeriod)) out.planFeePeriod = 'year';
-  for (const k of ['allInPercent', 'allInPeakPercent', 'setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
+  for (const k of ['domainTransferFee', 'codeBuyoutFee', 'codeFreeAfterMonths', 'appTransferFee', 'hourlyRate', 'allInPercent', 'allInPeakPercent', 'setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
     out[k] = out[k].replace(/[£p%,\s]/gi, '');
     if (out[k] && !/^\d+(\.\d{1,2})?$/.test(out[k])) out[k] = '';
   }
@@ -265,7 +271,7 @@ export function renderAgreement(input, { reference = '' } = {}) {
     <h2>6. Intellectual property and the domain</h2>
     <p>6.1 The Client owns the Client Content, its trade marks and its Customer data. The Client gives XTRIO a non-exclusive licence to use the Client Content to provide the Services, and to show the Client's name, logo and website as an example of XTRIO's work unless the Client asks it not to.</p>
     <p>6.2 XTRIO (or its licensors) owns the Platform, its software, code, designs and templates. During this Agreement XTRIO gives the Client a non-exclusive, non-transferable licence to use the Platform for its business. This licence ends when this Agreement ends.</p>
-    <p>6.3 The Client's domain name is registered in the Client's name (or transferred to the Client on request) and belongs to the Client. When this Agreement ends, XTRIO will give the Client what it needs to move the domain, provided all fees have been paid.</p>
+    <p>6.3 The Client's domain name belongs to the Client. While this Agreement runs, XTRIO registers and manages it in XTRIO's account so it can run the Platform. When the Client asks, XTRIO will transfer the domain to the Client (or its new provider) within 14 days, once all amounts owed under this Agreement have been paid, together with the domain transfer fee in clause 9.6.</p>
   </section>
 
   <section>
@@ -287,7 +293,16 @@ export function renderAgreement(input, { reference = '' } = {}) {
     <p>9.2 <b>Refunds.</b> The Setup Fee pays for work done to set up the Platform and is not refundable once XTRIO has started that work, except where this Agreement ends under clause 9.4 because of XTRIO's breach. ${isC ? 'Commission already collected is not refundable, except as set out in clauses 4.3 and 2.7.' : ''} Plan Fees paid in advance are not refundable for the current ${period}, except where this Agreement ends under clause 9.4 because of XTRIO's breach or under clause 5.6, when XTRIO will refund the unused part on a pro rata basis.</p>
     <p>9.3 <b>Ending early.</b> If the Client ends this Agreement before the end of the Minimum Term (other than under clause 5.6 or 9.4), the Client will pay: (a) any unpaid Setup Fee balance; (b) ${isC ? 'any commission owed up to the end date' : 'the Plan Fees for the rest of the Minimum Term'}; and (c) any Order Fees and running costs owed up to the end date. The parties agree this is a genuine pre-estimate of XTRIO's loss and not a penalty.</p>
     <p>9.4 Either party may end this Agreement immediately by written notice if the other: (a) commits a serious breach that cannot be put right, or does not put right a breach within 14 days of being asked to in writing; or (b) becomes insolvent, enters administration, liquidation or a similar process, or stops trading.</p>
-    <p>9.5 When this Agreement ends: (a) the Client's licence to use the Platform ends and the Platform will be taken offline; (b) all unpaid amounts become due at once; (c) for 30 days XTRIO will, on request, give the Client an export of its menu and Customer and order data in a common format, and help move the domain; and (d) clauses 5, 6.1, 6.3, 7, 8, 9, 10 and 12 continue to apply.</p>
+    <p>9.5 When this Agreement ends: (a) the Client's licence to use the Platform ends and the Platform will be taken offline; (b) all unpaid amounts become due at once; (c) for 30 days XTRIO will, on request, give the Client an export of its menu and Customer and order data in a common format, and help move the domain; and (d) clauses 5, 6.1, 6.3, 7, 8, 9 (including the charges in 9.6), 10 and 12 continue to apply.</p>
+    <p>9.6 <b>Exit and transfer charges.</b> If the Client asks for any of the following, it pays these charges, which are on top of anything owed under clauses 9.2 and 9.3 (including the fees for the rest of the Minimum Term if it ends early):</p>
+    <table class="ag-table">
+      <tr><th>Domain name transfer</th><td>${money(a.domainTransferFee)} per domain, payable before the transfer</td></tr>
+      <tr><th>Copy of the website code and design</th><td>${money(a.codeBuyoutFee)}${a.codeFreeAfterMonths ? `, or free once the Client has been on a plan for ${esc(a.codeFreeAfterMonths)} months` : ''}. The Client receives a copy to run elsewhere; XTRIO keeps the right to reuse its own code</td></tr>
+      <tr><th>Moving the apps to the Client's own App Store or Google Play account</th><td>${money(a.appTransferFee)} per app</td></tr>
+      <tr><th>Export of menu, customer and order data (CSV)</th><td>Free</td></tr>
+      <tr><th>Help moving to another provider, or work outside the Services</th><td>${money(a.hourlyRate)} an hour, agreed before work starts</td></tr>
+    </table>
+    <p>Transfers are made within 14 days after all amounts owed have been paid. Removing a phone divert is free.</p>
   </section>
 
   <section>
