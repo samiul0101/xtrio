@@ -112,6 +112,6 @@ export async function createStore() {
       database: process.env.DB_NAME,
     });
   }
-  return fileStore(process.env.PLANS_FILE || path.resolve('data/plans.json'));
+  return fileStore(process.env.PLANS_FILE || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'data', 'plans.json'));
 }
 

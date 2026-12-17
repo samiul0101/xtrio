@@ -13,7 +13,17 @@ const SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update(
 const COOKIE = 'xtrio_admin';
 const SESSION_HOURS = 12;
 
-const store = await createStore();
+// No top-level await: Hostinger's LiteSpeed runner loads this file with require().
+const storeReady = createStore();
+storeReady.catch((e) => console.error('Plan storage failed to start:', e));
+const store = {
+  get kind() { return storeKind; },
+  list: async () => (await storeReady).list(),
+  create: async (d) => (await storeReady).create(d),
+  update: async (id, d) => (await storeReady).update(id, d),
+  remove: async (id) => (await storeReady).remove(id),
+};
+let storeKind = process.env.DB_HOST ? 'mysql' : 'file';
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
