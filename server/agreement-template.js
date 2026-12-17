@@ -58,6 +58,10 @@ export const AGREEMENT_DEFAULTS = {
   allInPercent: '9', // Plan C commission on every order
   allInPeakPercent: '10', // Plan C commission on Fri/Sat and after 10pm
   callHours: "The Restaurant's opening hours",
+  planCMinMonthly: '100', // Plan C minimum commission per month (£)
+  planCExitMinMonthly: '100', // Plan C early exit fee: at least this per month left (£)
+  repayFreeMonths: 'yes', // Plans A and B: free months repaid if leaving in the first term
+  closureExitMonths: '3', // if the business closes for good, early exit fee capped at this many months
   // Term
   startDate: '',
   minimumTermMonths: '12',
@@ -83,6 +87,8 @@ export const PRICE_FIELDS = [
   ['orderFeePence', 'Commission: pence per online order'], ['orderFeePercent', 'Commission: % of order'],
   ['orderFeeCap', 'Monthly commission cap (£, empty = no cap)'], ['freeMonths', 'Free months (no commission)'],
   ['allInPercent', 'Plan C commission (%)'], ['allInPeakPercent', 'Plan C peak commission (%)'],
+  ['planCMinMonthly', 'Plan C minimum commission (£ a month)'], ['planCExitMinMonthly', 'Plan C early exit: at least (£ per month left)'],
+  ['closureExitMonths', 'Business closes for good: early exit capped at (months)'],
   ['supportHoursMonth', 'Small changes included (hours a month)'], ['urgentHours', 'Urgent faults looked at within (hours)'],
   ['appWorkPrice', 'Phone app work, Plans A and B (£)'], ['minimumTermMonths', 'Minimum term (months)'],
   ['noticeDays', 'Notice to end (days)'], ['paymentDays', 'Invoices due in (days)'],
@@ -134,7 +140,8 @@ export function cleanAgreement(input = {}) {
   if (!['year', 'month'].includes(out.planFeePeriod)) out.planFeePeriod = 'year';
   if (!['yes', 'no'].includes(out.feeIncludesDelivery)) out.feeIncludesDelivery = 'yes';
   if (!['buy', 'none'].includes(out.codeOption)) out.codeOption = 'buy';
-  for (const k of ['supportHoursMonth', 'urgentHours', 'appWorkPrice', 'monthlyFee', 'orderFeeCap', 'freeMonths', 'domainTransferFee', 'codeBuyoutFee', 'codeFreeAfterMonths', 'appTransferFee', 'hourlyRate', 'allInPercent', 'allInPeakPercent', 'setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
+  if (!['yes', 'no'].includes(out.repayFreeMonths)) out.repayFreeMonths = 'yes';
+  for (const k of ['planCMinMonthly', 'planCExitMinMonthly', 'closureExitMonths', 'supportHoursMonth', 'urgentHours', 'appWorkPrice', 'monthlyFee', 'orderFeeCap', 'freeMonths', 'domainTransferFee', 'codeBuyoutFee', 'codeFreeAfterMonths', 'appTransferFee', 'hourlyRate', 'allInPercent', 'allInPeakPercent', 'setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
     out[k] = out[k].replace(/[£p%,\s]/gi, '');
     if (out[k] && !/^\d+(\.\d{1,2})?$/.test(out[k])) out[k] = '';
   }
@@ -240,6 +247,8 @@ export function renderAgreement(input, { reference = '' } = {}) {
       `Commission is worked out on the total the customer pays, ${delivery}. If a whole order is refunded or cancelled, the commission on it is given back.`,
       `Stripe card fees are included: the Restaurant pays no more than the commission above on a card order. ${brand} reduces its fee on each card order by the Stripe fee for that order.`,
       'There is no monthly cap or free period on Plan C.',
+      a.planCMinMonthly && Number(a.planCMinMonthly) > 0 ? `Minimum commission: ${money(a.planCMinMonthly)} a month, from the first full month after the system goes live. If the commission in a month is less than this, the Developer invoices the difference.` : '',
+      `Plan C needs a lot of work from the Developer at the start (website, apps, phone service, kitchen link and marketing set-up), which is paid back through commission over the minimum term. That is why leaving early has the charge in section ${ref('ending')}.`,
     ])}`;
   });
 
@@ -295,13 +304,34 @@ export function renderAgreement(input, { reference = '' } = {}) {
     'Changing plan: the Restaurant can move to another plan at renewal, or sooner if both agree in writing. On moving from Plan B, any setup fee not yet paid off is paid first.',
   ]));
 
-  add('ending', 'Ending the agreement', () => ul([
-    `Notice to end: ${f(a.noticeDays)} days, in writing (email is fine).`,
-    'Either side can end it straight away if the other seriously breaks this agreement and does not fix it within 14 days of being told.',
-    AB ? 'The yearly fee already paid is not refunded, unless the Developer ends it without good reason (then unused months are refunded).' : '',
-    'The setup fee is not refunded once the work has started.',
-    plan === 'B' ? 'Any setup fee not yet paid off is paid when the agreement ends.' : '',
-  ]));
+  add('ending', 'Ending the agreement', (ref) => {
+    const term = f(a.minimumTermMonths);
+    const early = [
+      AB && yearly ? 'Plans A and B, paying yearly: the yearly fee already paid is kept, and nothing more is due for that year.' : '',
+      AB && !yearly ? `Plans A and B, paying monthly: the monthly fees for the rest of the first ${term} months.` : '',
+      plan === 'B' ? 'Plan B: any setup fee not yet paid off.' : '',
+      AB && a.repayFreeMonths === 'yes' && Number(a.freeMonths) > 0 ? `Free months: the commission that would have been charged in the first ${esc(a.freeMonths)} free months, worked out from the order records.` : '',
+      isC ? `Plan C early exit fee: the Restaurant's average monthly commission (over the last 3 full months, or since going live if shorter) multiplied by the months left in the first ${term} months, and at least ${money(a.planCExitMinMonthly)} for each month left.` : '',
+      'Any unpaid bills and commission up to the end date.',
+    ];
+    return `${ul([
+      `Notice to end: ${f(a.noticeDays)} days, in writing (email is fine). Notice given in the first ${term} months cannot end the agreement before the end of those months, except as below.`,
+      'Either side can end it straight away if the other seriously breaks this agreement and does not fix it within 14 days of being told.',
+      'The setup fee is not refunded once the work has started.',
+    ])}
+    <p><b>Leaving early.</b> If the Restaurant ends the agreement before the end of the first ${term} months (or the Developer ends it because the Restaurant seriously broke it), the Restaurant pays:</p>
+    ${ul(early)}
+    ${ul([
+      `These are due within ${f(a.paymentDays)} days of the invoice. Late payment interest applies as in section ${ref('late')}.`,
+      'Why: the Developer does most of the work and takes on most of the cost at the start, and recovers it over the first term. Both sides agree these amounts are a fair way to protect that, and are not a penalty.',
+    ])}
+    <p><b>Fair exits.</b></p>
+    ${ul([
+      'No early exit charge if the Restaurant ends the agreement because the Developer seriously broke it and did not fix it within 14 days of being told. Any yearly fee paid for unused months is then refunded.',
+      `If the business closes for good (stops trading and does not reopen at the premises or under the same name within 6 months), the early exit charge is capped at ${f(a.closureExitMonths)} months' worth, plus any unpaid setup fee and bills.`,
+      'The exit and transfer charges below are only for things the Restaurant asks for.',
+    ])}`;
+  });
 
   add('exit', 'Exit and transfer charges', () => `
     <p>These are only charged if the Restaurant asks for them. They are paid before the transfer, on top of any unpaid bills, commission and (if ending in the first year) the rest of the year's fee.</p>
