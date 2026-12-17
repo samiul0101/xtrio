@@ -85,7 +85,7 @@ loadPlans();
 // There is no server-side handler yet, so this opens the visitor's email app
 // with the enquiry pre-filled. Swap for a real endpoint (e.g. Formspree or a
 // small API) when one is set up.
-const CONTACT_EMAIL = 'hello@xtrio.co.uk';
+const CONTACT_EMAIL = 'xtrio.co.uk@gmail.com';
 const form = document.getElementById('contact-form');
 const note = form.querySelector('.form__note');
 form.addEventListener('submit', (e) => {
