@@ -236,6 +236,7 @@
             <select name="plan">
               <option value="A">Plan A: setup fee paid upfront</option>
               <option value="B">Plan B: setup fee recovered per card order</option>
+              <option value="C">Plan C: all-in-one, setup fee then commission only</option>
             </select>
           </label>
           <label>Start date<input name="startDate" type="date" /></label>
@@ -253,6 +254,11 @@
         <div class="form__row">
           <label>Order fee (p per order)<input name="orderFeePence" inputmode="decimal" /></label>
           <label>Order fee (% of order)<input name="orderFeePercent" inputmode="decimal" /></label>
+        </div>
+        <div class="form__row ag-row3">
+          <label>Plan C commission (%)<input name="allInPercent" inputmode="decimal" /></label>
+          <label>Plan C peak % (Fri, Sat, after 10pm)<input name="allInPeakPercent" inputmode="decimal" /></label>
+          <label>Plan C phone service hours<input name="callHours" maxlength="120" /></label>
         </div>
         <div class="form__row ag-row3">
           <label>Minimum term (months)<input name="minimumTermMonths" inputmode="numeric" /></label>

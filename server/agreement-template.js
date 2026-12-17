@@ -43,7 +43,10 @@ export const AGREEMENT_DEFAULTS = {
   clientPhone: '',
   clientDomain: '',
   // Commercial terms
-  plan: 'A', // A = setup fee upfront, B = setup fee recovered per card order
+  plan: 'A', // A = setup fee upfront, B = setup fee recovered per card order, C = all-in-one, commission only
+  allInPercent: '9', // Plan C commission on every order
+  allInPeakPercent: '10', // Plan C commission on Fri/Sat and after 10pm
+  callHours: "The Client's opening hours",
   setupFee: '',
   setupRecoveryPence: '20',
   orderFeePence: '30',
@@ -96,11 +99,11 @@ export function cleanAgreement(input = {}) {
     const v = input[k] === undefined ? def : input[k];
     out[k] = String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, MAX[k] || 300);
   }
-  if (!['A', 'B'].includes(out.plan)) out.plan = 'A';
+  if (!['A', 'B', 'C'].includes(out.plan)) out.plan = 'A';
   if (!['company', 'individual'].includes(out.clientType)) out.clientType = 'company';
   if (out.clientType === 'individual') out.clientCompanyNumber = '';
   if (!['year', 'month'].includes(out.planFeePeriod)) out.planFeePeriod = 'year';
-  for (const k of ['setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
+  for (const k of ['allInPercent', 'allInPeakPercent', 'setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
     out[k] = out[k].replace(/[£p%,\s]/gi, '');
     if (out[k] && !/^\d+(\.\d{1,2})?$/.test(out[k])) out[k] = '';
   }
@@ -109,7 +112,10 @@ export function cleanAgreement(input = {}) {
 }
 
 export function missingFields(a) {
-  return Object.entries(REQUIRED_FIELDS).filter(([k]) => !String(a[k] ?? '').trim()).map(([, label]) => label);
+  const req = a.plan === 'C'
+    ? { ...Object.fromEntries(Object.entries(REQUIRED_FIELDS).filter(([k]) => k !== 'planFee')), allInPercent: 'Plan C commission' }
+    : REQUIRED_FIELDS;
+  return Object.entries(req).filter(([k]) => !String(a[k] ?? '').trim()).map(([, label]) => label);
 }
 
 /* ---------- text helpers ---------- */
@@ -147,7 +153,12 @@ export function renderAgreement(input, { reference = '' } = {}) {
   const notice = f(a.noticeDays);
   const pay = f(a.paymentDays);
 
-  const planClause = a.plan === 'B'
+  const isC = a.plan === 'C';
+  const allIn = `${f(a.allInPercent)}%`;
+  const allInPeak = a.allInPeakPercent ? `${esc(a.allInPeakPercent)}%` : allIn;
+  const planClause = isC
+    ? `<p><b>Plan C (all-in-one, commission only).</b> The Setup Fee of ${money(a.setupFee)} is payable on signing. There is no Plan Fee. Instead of the Order Fee, a commission of ${allIn} of the order total applies to every Online Order and every Phone Order, rising to ${allInPeak} for orders placed on Fridays and Saturdays and after 10pm on any day. There is no monthly cap. Stripe's processing fees on Card Orders are included: XTRIO reduces its Application Fee on each Card Order by the Stripe fee on that order, so the Client pays no more than the commission on it. Orders the Client takes itself (calls it answers, dine-in, table and walk-in orders) are free.</p>`
+    : a.plan === 'B'
     ? `<p><b>Plan B (setup fee spread over orders).</b> The Setup Fee of ${money(a.setupFee)} is not paid upfront. Instead, an extra charge of up to ${pence(a.setupRecoveryPence)} is added to the Application Fee on each Card Order until the Setup Fee has been paid in full. XTRIO will show the Client the balance still owed on request. Any balance still owed when this Agreement ends becomes payable at once.</p>`
     : `<p><b>Plan A (setup fee upfront).</b> The Setup Fee of ${money(a.setupFee)} is payable on signing this Agreement. XTRIO is not required to start work, or to make the Platform live, until it has been paid.</p>`;
 
@@ -166,10 +177,14 @@ export function renderAgreement(input, { reference = '' } = {}) {
       <tr><th>Client</th><td>${client}${trading}<br>${individual ? 'Address' : 'Registered or main address'}: ${f(a.clientRegisteredAddress)}${a.clientTradingAddress ? `<br>Trading address: ${esc(a.clientTradingAddress)}` : ''}</td></tr>
       <tr><th>Client contact</th><td>${f(a.clientSignatoryName)}${a.clientSignatoryPosition ? `, ${esc(a.clientSignatoryPosition)}` : ''}<br>${f(a.clientEmail)}${a.clientPhone ? ` · ${esc(a.clientPhone)}` : ''}</td></tr>
       <tr><th>Client website domain</th><td>${a.clientDomain ? esc(a.clientDomain) : 'To be agreed'}</td></tr>
-      <tr><th>Plan</th><td>${a.plan === 'B' ? 'Plan B: no upfront setup fee, setup fee recovered from card orders' : 'Plan A: setup fee paid upfront'}</td></tr>
+      <tr><th>Plan</th><td>${isC ? 'Plan C: all-in-one (website, apps, phone order service, kitchen screen, marketing, monthly report), setup fee then commission only' : a.plan === 'B' ? 'Plan B: no upfront setup fee, setup fee recovered from card orders' : 'Plan A: setup fee paid upfront'}</td></tr>
       <tr><th>Setup Fee</th><td>${money(a.setupFee)}${a.plan === 'B' ? `, recovered at up to ${pence(a.setupRecoveryPence)} per Card Order` : ', payable on signing'}</td></tr>
-      <tr><th>Plan Fee</th><td>${money(a.planFee)} per ${period}</td></tr>
-      <tr><th>Order Fee</th><td>${orderFee} of the order total, on every Online Order (card and cash), with no monthly cap</td></tr>
+      ${isC
+        ? `<tr><th>Plan Fee</th><td>None</td></tr>
+      <tr><th>Commission</th><td>${allIn} of the order total on every Online Order and Phone Order (${allInPeak} on Fridays, Saturdays and after 10pm), Stripe fees included, no monthly cap</td></tr>
+      <tr><th>Phone order service hours</th><td>${f(a.callHours)}</td></tr>`
+        : `<tr><th>Plan Fee</th><td>${money(a.planFee)} per ${period}</td></tr>
+      <tr><th>Order Fee</th><td>${orderFee} of the order total, on every Online Order (card and cash), with no monthly cap</td></tr>`}
       <tr><th>Start Date</th><td>${a.startDate ? esc(formatDate(a.startDate)) : blank}</td></tr>
       <tr><th>Minimum Term</th><td>${min} months from the Start Date, then rolling until ended by either party on ${notice} days' written notice</td></tr>
       <tr><th>Payment terms</th><td>Invoices are due within ${pay} days</td></tr>
@@ -189,6 +204,7 @@ export function renderAgreement(input, { reference = '' } = {}) {
       <li><b>Client Content</b> means the menu, prices, photos, logos, text, allergen and other information the Client provides or approves for the Platform.</li>
       <li><b>Customer</b> means a person who orders from the Client through the Platform.</li>
       <li><b>Online Order</b> means any order placed through the Platform, whether a Card Order or a Cash Order, that is not cancelled and fully refunded before it is fulfilled.</li>
+      <li><b>Phone Order</b> means an order taken by XTRIO's phone order service under clause 2.6 (Plan C only).</li>
       <li><b>Platform</b> means the website, web app, apps, ordering system, admin screens and related software that XTRIO provides under this Agreement.</li>
       <li><b>Services</b> means the services in clause 2.</li>
       <li><b>Stripe</b> means Stripe Payments UK Ltd and its group companies.</li>
@@ -203,6 +219,8 @@ export function renderAgreement(input, { reference = '' } = {}) {
     <p>2.3 XTRIO will aim to have the Platform available at all times but does not promise uninterrupted or error-free service. Planned maintenance will, where possible, take place outside the Client's opening hours. XTRIO will use reasonable efforts to fix faults that stop Customers ordering within one Business Day of being told about them.</p>
     <p>2.4 Work outside the Services, such as new features, redesigns or extra apps, is not included. XTRIO will quote for it in writing before starting.</p>
     <p>2.5 XTRIO may use subcontractors and third-party providers (such as hosting, email and payment providers) to provide the Services, and remains responsible for the Services it provides.</p>
+    ${isC ? `<p>2.6 <b>Plan C extras.</b> On Plan C, XTRIO also provides: (a) native iPhone and Android apps published in the Client's name; (b) a phone order service: the Client sets its phone line to divert to the number XTRIO gives it when the line is busy or not answered within about 3 rings, and XTRIO staff take the order using the Client's menu and prices, read it back to the customer and send it straight to the kitchen screen or printer, during ${f(a.callHours)}; (c) a kitchen screen or printer link for all orders; (d) marketing, being a Google Business profile and text and email offers to customers who have agreed to receive them; and (e) a monthly report of orders, sales and calls handled.</p>
+    <p>2.7 <b>Phone orders.</b> XTRIO staff never write down or keep card numbers: customers pay by a secure Stripe payment link sent by text, or in cash on delivery or collection. Calls may be recorded for training and to settle disputes; callers are told this, and recordings are deleted after 90 days. Staff pass on any allergy the customer mentions and never guess. If XTRIO staff take an order wrongly, XTRIO will refund its commission on it and pay the cost of remaking it, up to the order value. XTRIO pays for its own phone staff and phone system; the Client pays for its own phone line and any divert charges.</p>` : ''}
   </section>
 
   <section>
@@ -224,7 +242,7 @@ export function renderAgreement(input, { reference = '' } = {}) {
   <section>
     <h2>4. Payments and Stripe</h2>
     <p>4.1 Card Orders are paid into the Client's own Stripe account, connected to XTRIO's platform through Stripe Connect. The Client must open and keep a Stripe account in its own name and accept Stripe's terms, including the Stripe Connected Account Agreement. The Client's relationship with Stripe is directly between the Client and Stripe.</p>
-    <p>4.2 Stripe charges its own processing fees to the Client's Stripe account. These are separate from, and in addition to, XTRIO's fees.</p>
+    <p>4.2 Stripe charges its own processing fees to the Client's Stripe account. ${isC ? 'On Plan C these are included in the commission, as set out in clause 5.' : 'These are separate from, and in addition to, XTRIO\'s fees.'}</p>
     <p>4.3 The Client authorises XTRIO to collect the Application Fee automatically from each Card Order through Stripe Connect. Where an order is refunded in full before fulfilment, XTRIO will refund its Order Fee for that order.</p>
     <p>4.4 The Client is responsible for chargebacks, disputes and Stripe fees on its account, and for any Customer refunds it chooses to give.</p>
     <p>4.5 XTRIO never holds the Client's money. Payouts are made by Stripe to the Client's bank account on Stripe's schedule.</p>
@@ -232,10 +250,10 @@ export function renderAgreement(input, { reference = '' } = {}) {
 
   <section>
     <h2>5. Fees</h2>
-    <p>5.1 The Client will pay XTRIO the Setup Fee, the Plan Fee, the Order Fee and the running costs, as set out in the Order Details and this clause.</p>
+    <p>5.1 The Client will pay XTRIO the Setup Fee, ${isC ? 'the commission' : 'the Plan Fee, the Order Fee'} and the running costs, as set out in the Order Details and this clause.</p>
     ${planClause}
-    <p>5.2 <b>Plan Fee.</b> The Plan Fee of ${money(a.planFee)} per ${period} is invoiced in advance, first on the Start Date and then at the start of each ${period}.</p>
-    <p>5.3 <b>Order Fee.</b> An Order Fee of ${orderFee} of the order total (including delivery charges, before any tip) applies to every Online Order. There is no monthly cap. For Card Orders it is collected automatically as part of the Application Fee. For Cash Orders, XTRIO will invoice the Order Fees monthly in arrears, based on the order records in the Platform.</p>
+    ${isC ? `<p>5.2 <b>Cash orders.</b> For Online Orders and Phone Orders paid in cash, XTRIO will invoice the commission monthly in arrears, based on the order records in the Platform. For Card Orders it is collected automatically as the Application Fee.</p>` : `<p>5.2 <b>Plan Fee.</b> The Plan Fee of ${money(a.planFee)} per ${period} is invoiced in advance, first on the Start Date and then at the start of each ${period}.</p>
+    <p>5.3 <b>Order Fee.</b> An Order Fee of ${orderFee} of the order total (including delivery charges, before any tip) applies to every Online Order. There is no monthly cap. For Card Orders it is collected automatically as part of the Application Fee. For Cash Orders, XTRIO will invoice the Order Fees monthly in arrears, based on the order records in the Platform.</p>`}
     <p>5.4 <b>Running costs.</b> The following third-party costs are passed on to the Client at cost, with no mark-up, and invoiced monthly or when they fall due:</p>
     ${list(a.runningCosts)}
     <p>XTRIO will tell the Client before taking on any new running cost over £20 per month.</p>
@@ -266,8 +284,8 @@ export function renderAgreement(input, { reference = '' } = {}) {
   <section>
     <h2>9. Term, cancellation and ending the Agreement</h2>
     <p>9.1 This Agreement starts when both parties have signed it. The Services start on the Start Date and continue for the Minimum Term of ${min} months. After that the Agreement continues on a rolling basis until either party ends it by giving at least ${notice} days' written notice. Notice given during the Minimum Term cannot take effect before the Minimum Term ends.</p>
-    <p>9.2 <b>Refunds.</b> The Setup Fee pays for work done to set up the Platform and is not refundable once XTRIO has started that work, except where this Agreement ends under clause 9.4 because of XTRIO's breach. Plan Fees paid in advance are not refundable for the current ${period}, except where this Agreement ends under clause 9.4 because of XTRIO's breach or under clause 5.6, when XTRIO will refund the unused part on a pro rata basis.</p>
-    <p>9.3 <b>Ending early.</b> If the Client ends this Agreement before the end of the Minimum Term (other than under clause 5.6 or 9.4), the Client will pay: (a) any unpaid Setup Fee balance; (b) the Plan Fees for the rest of the Minimum Term; and (c) any Order Fees and running costs owed up to the end date. The parties agree this is a genuine pre-estimate of XTRIO's loss and not a penalty.</p>
+    <p>9.2 <b>Refunds.</b> The Setup Fee pays for work done to set up the Platform and is not refundable once XTRIO has started that work, except where this Agreement ends under clause 9.4 because of XTRIO's breach. ${isC ? 'Commission already collected is not refundable, except as set out in clauses 4.3 and 2.7.' : ''} Plan Fees paid in advance are not refundable for the current ${period}, except where this Agreement ends under clause 9.4 because of XTRIO's breach or under clause 5.6, when XTRIO will refund the unused part on a pro rata basis.</p>
+    <p>9.3 <b>Ending early.</b> If the Client ends this Agreement before the end of the Minimum Term (other than under clause 5.6 or 9.4), the Client will pay: (a) any unpaid Setup Fee balance; (b) ${isC ? 'any commission owed up to the end date' : 'the Plan Fees for the rest of the Minimum Term'}; and (c) any Order Fees and running costs owed up to the end date. The parties agree this is a genuine pre-estimate of XTRIO's loss and not a penalty.</p>
     <p>9.4 Either party may end this Agreement immediately by written notice if the other: (a) commits a serious breach that cannot be put right, or does not put right a breach within 14 days of being asked to in writing; or (b) becomes insolvent, enters administration, liquidation or a similar process, or stops trading.</p>
     <p>9.5 When this Agreement ends: (a) the Client's licence to use the Platform ends and the Platform will be taken offline; (b) all unpaid amounts become due at once; (c) for 30 days XTRIO will, on request, give the Client an export of its menu and Customer and order data in a common format, and help move the domain; and (d) clauses 5, 6.1, 6.3, 7, 8, 9, 10 and 12 continue to apply.</p>
   </section>
