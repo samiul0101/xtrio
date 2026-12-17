@@ -287,6 +287,10 @@
           <label>Plan C peak % (Fri, Sat, after 10pm)<input name="allInPeakPercent" inputmode="decimal" /></label>
           <label>Plan C phone service hours<input name="callHours" maxlength="120" /></label>
         </div>
+        <div class="form__row">
+          <label>Plan C minimum commission (£ a month)<input name="planCMinMonthly" inputmode="decimal" /></label>
+          <label>Plan C early exit: at least (£ per month left)<input name="planCExitMinMonthly" inputmode="decimal" /></label>
+        </div>
         <p class="ag-hint">All plans</p>
         <div class="form__row ag-row3">
           <label>Commission counts delivery charge?
@@ -311,8 +315,12 @@
           </label>
           <label>Copy of website code (£)<input name="codeBuyoutFee" inputmode="decimal" /></label>
         </div>
-        <div class="form__row">
+        <div class="form__row ag-row3">
           <label>Code copy free after (months)<input name="codeFreeAfterMonths" inputmode="numeric" /></label>
+          <label>Leaving early repays free months?
+            <select name="repayFreeMonths"><option value="yes">Yes (Plans A and B)</option><option value="no">No</option></select>
+          </label>
+          <label>Business closes: exit capped at (months)<input name="closureExitMonths" inputmode="numeric" /></label>
         </div>
         <div class="form__row">
           <label>App store transfer (£ per app)<input name="appTransferFee" inputmode="decimal" /></label>
