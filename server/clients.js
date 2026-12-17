@@ -120,7 +120,7 @@ export function agreementFromClient(c) {
     clientDomain: c.website.replace(/^https?:\/\//, '').replace(/\/$/, ''),
     plan,
     setupFee: c.setupFee,
-    planFee: c.planFee,
+    ...(c.planFeePeriod === 'month' ? { monthlyFee: c.planFee } : { planFee: c.planFee }),
     planFeePeriod: c.planFeePeriod,
     startDate: c.startDate,
   };

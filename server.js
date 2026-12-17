@@ -11,7 +11,7 @@ import { lazyCollection } from './server/collection.js';
 import { mountAdminRoutes } from './server/admin-routes.js';
 import { createAgreementStore, newAgreement } from './server/agreements.js';
 import { createFileStore, newFileRecord, sniffType, FILE_KINDS, MAX_FILE_BYTES, MAX_FILES_PER_AGREEMENT } from './server/agreement-files.js';
-import { renderAgreement, cleanAgreement, missingFields, missingClientFields, CLIENT_FIELDS, AGREEMENT_VERSION } from './server/agreement-template.js';
+import { renderAgreement, cleanAgreement, missingFields, missingClientFields, CLIENT_FIELDS, AGREEMENT_VERSION, AGREEMENT_DEFAULTS, PRICE_FIELDS } from './server/agreement-template.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -146,13 +146,32 @@ const withAgreement = (fn) => async (req, res, next) => {
 app.get('/api/admin/agreements', requireAdmin, async (_req, res, next) => {
   try { res.json((await (await agreementsReady).list()).map(summary)); } catch (e) { next(e); }
 });
+// Default prices for new agreements, editable in admin.
+async function agreementDefaults() {
+  const saved = (await planSettings.get('agreement-defaults'))?.values || {};
+  return Object.fromEntries(PRICE_FIELDS.map(([k]) => [k, saved[k] ?? AGREEMENT_DEFAULTS[k]]));
+}
+app.get('/api/admin/agreement-defaults', requireAdmin, async (_req, res, next) => {
+  try { res.json({ fields: PRICE_FIELDS, values: await agreementDefaults(), original: Object.fromEntries(PRICE_FIELDS.map(([k]) => [k, AGREEMENT_DEFAULTS[k]])) }); } catch (e) { next(e); }
+});
+app.put('/api/admin/agreement-defaults', requireAdmin, async (req, res, next) => {
+  try {
+    const clean = cleanAgreement({ ...AGREEMENT_DEFAULTS, ...(req.body?.values || {}) });
+    const values = Object.fromEntries(PRICE_FIELDS.map(([k]) => [k, clean[k]]));
+    await planSettings.put({ id: 'agreement-defaults', values, updatedAt: new Date().toISOString() });
+    await log('agreement.defaults', { ip: req.ip, detail: 'Default agreement prices changed' });
+    res.json({ fields: PRICE_FIELDS, values });
+  } catch (e) { next(e); }
+});
 app.post('/api/admin/agreements', requireAdmin, async (req, res, next) => {
   try {
     const s = await agreementsReady;
     // Carry your own details over from the latest agreement.
     const last = (await s.list())[0]?.data || {};
     const mine = Object.fromEntries(Object.entries(last).filter(([k]) => k.startsWith('provider')));
-    const rec = newAgreement({ ...mine, ...(req.body?.data || {}) });
+    const defaults = await agreementDefaults();
+    const body = Object.fromEntries(Object.entries(req.body?.data || {}).filter(([, v]) => v !== '' && v !== null && v !== undefined));
+    const rec = newAgreement({ ...defaults, ...mine, ...body });
     if (typeof req.body?.clientId === 'string' && await admin.clients.get(req.body.clientId)) rec.clientId = req.body.clientId;
     await s.put(rec);
     await log('agreement.created', { ip: req.ip, ref: rec.id, detail: rec.reference });

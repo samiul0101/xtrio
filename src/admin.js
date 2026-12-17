@@ -54,7 +54,7 @@ const ACTIVITY = {
   'client.created': 'Client added', 'client.updated': 'Client updated', 'client.deleted': 'Client deleted', 'client.note': 'Note added',
   'client.document': 'Document uploaded', 'client.document.deleted': 'Document deleted',
   'agreement.created': 'Agreement created', 'agreement.sent': 'Agreement signed for XTRIO and sent', 'agreement.signed': 'Agreement signed by client',
-  'agreement.withdrawn': 'Agreement withdrawn', 'agreement.deleted': 'Agreement deleted', 'agreement.document': 'Client uploaded a document',
+  'agreement.withdrawn': 'Agreement withdrawn', 'agreement.deleted': 'Agreement deleted', 'agreement.defaults': 'Default agreement prices changed', 'agreement.document': 'Client uploaded a document',
   'plan.created': 'Plan added', 'plan.updated': 'Plan updated', 'plan.deleted': 'Plan deleted',
 };
 let meta = { statuses: STATUS, industries: {}, fileKinds: {} };
@@ -201,7 +201,34 @@ document.addEventListener('click', (e) => {
   if (act === 'new-client') openClientDialog(null);
   if (act === 'new-agreement') newAgreement(t.dataset.client || null);
   if (act === 'new-plan') openPlanDialog(null);
+  if (act === 'ag-defaults') openDefaults().catch((err) => toast(err.message, true));
 });
+
+/* ---------- default agreement prices ---------- */
+const defDialog = $('#def-dialog');
+const defForm = $('#def-form');
+let defOriginal = {};
+function fillDefaults(d) {
+  defOriginal = d.original || defOriginal;
+  $('#def-fields').innerHTML = d.fields.map(([k, label]) => `<label>${esc(label)}<input name="${esc(k)}" value="${esc(d.values[k] ?? '')}" inputmode="decimal" /></label>`).join('');
+}
+async function openDefaults() {
+  fillDefaults(await api('/api/admin/agreement-defaults'));
+  defForm.querySelector('.form__note').textContent = '';
+  defDialog.showModal();
+}
+defForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const note = defForm.querySelector('.form__note');
+  const values = {}; for (const el of defForm.querySelectorAll('[name]')) values[el.name] = el.value;
+  try { fillDefaults(await api('/api/admin/agreement-defaults', { method: 'PUT', body: { values } })); note.classList.remove('is-error'); note.textContent = 'Saved. New agreements will use these prices.'; toast('Default prices saved'); }
+  catch (err) { note.classList.add('is-error'); note.textContent = err.message; }
+});
+$('#def-reset').addEventListener('click', () => {
+  for (const el of defForm.querySelectorAll('[name]')) if (el.name in defOriginal) el.value = defOriginal[el.name];
+  defForm.querySelector('.form__note').textContent = 'Original prices filled in. Press Save to keep them.';
+});
+$('#def-close').addEventListener('click', () => defDialog.close());
 
 /* ---------- clients list ---------- */
 const query = () => new URLSearchParams(location.hash.split('?')[1] || '');
@@ -457,7 +484,7 @@ $('#client-delete').addEventListener('click', guard(async () => {
 let agFilter = '';
 async function renderAgreements() {
   agFilter = query().get('status') ?? agFilter;
-  setPage('Agreements', '', '<button class="btn btn--sm" data-act="new-agreement">+ New agreement</button>');
+  setPage('Agreements', '', '<button class="btn btn--sm btn--ghost" data-act="ag-defaults">Default prices</button> <button class="btn btn--sm" data-act="new-agreement">+ New agreement</button>');
   await refreshCounts();
   const counts = Object.fromEntries(Object.keys(AG_STATUS).map((k) => [k, agreements.filter((a) => a.status === k).length]));
   $('#page').innerHTML = `
