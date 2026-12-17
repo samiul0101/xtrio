@@ -2,7 +2,7 @@
 // Shared by the server (what the client signs) and the admin (live preview).
 // Plain ES module with no imports, so the browser can use it too.
 
-export const AGREEMENT_VERSION = '2026-12-c';
+export const AGREEMENT_VERSION = '2026-12-d';
 
 export const DEFAULT_SERVICES = [
   "The Restaurant's website with online ordering, table booking, admin panel and staff apps (till, kitchen, rider)",
@@ -474,6 +474,14 @@ export function renderAgreement(input, { reference = '' } = {}) {
     'Talk first: either side can raise a problem in writing. Both sides will try in good faith to sort it out within 14 days, with the owner of each business involved.',
     'Mediation: if that does not work, either side can suggest mediation with an independent mediator (for example through CEDR or the Civil Mediation Council), with the cost shared equally. Nobody has to agree to mediation, but both sides will consider it before going to court.',
     'Courts: either side can go to court at any time to recover unpaid bills or to protect its rights urgently.',
+  ]));
+
+  add('identity', 'Identity check', () => ul([
+    'Before signing, the person signing for the Restaurant uploads a clear photo or scan of their passport or UK driving licence (photo card). The name on it must match the name they sign with.',
+    'They may also upload a proof of address dated in the last 3 months (for example a utility bill, bank or council tax letter), which the Developer may ask for if the ID does not show a current address.',
+    'This is so the Developer knows who it is contracting with, can confirm they are entitled to sign, and can recover unpaid bills if needed. The agreement cannot be signed online without it.',
+    `The Developer keeps these documents private and secure, only uses them for this purpose, and deletes them 6 years after the agreement ends (the time UK law allows for contract claims), unless a dispute is still open. For these documents the Developer is the data controller, and the signer has their usual UK data protection rights (for example to see what is held).`,
+    'If the details given turn out to be false, the Developer can end the agreement straight away, and the person who signed is personally responsible for any money owed.',
   ]));
 
   add('general', 'General', (ref) => ul([
