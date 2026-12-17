@@ -2,7 +2,7 @@
 // Shared by the server (what the client signs) and the admin (live preview).
 // Plain ES module with no imports, so the browser can use it too.
 
-export const AGREEMENT_VERSION = '2026-12-b';
+export const AGREEMENT_VERSION = '2026-12-c';
 
 export const DEFAULT_SERVICES = [
   "The Restaurant's website with online ordering, table booking, admin panel and staff apps (till, kitchen, rider)",
@@ -62,6 +62,14 @@ export const AGREEMENT_DEFAULTS = {
   planCExitMinMonthly: '100', // Plan C early exit fee: at least this per month left (£)
   repayFreeMonths: 'yes', // Plans A and B: free months repaid if leaving in the first term
   closureExitMonths: '3', // if the business closes for good, early exit fee capped at this many months
+  // Service levels and protections
+  goLiveWeeks: '4', // aim to go live within this many weeks of getting the menu and content
+  designRounds: '2', // rounds of design changes included before go-live
+  uptimeTarget: '99.5', // % of each month the ordering system is available
+  uptimeCreditPercent: '10', // credit if uptime is missed
+  normalResponseDays: '2', // working days to reply to normal requests
+  priceCapPercent: '3', // yearly price rise capped at CPI + this %
+  nonSolicitMonths: '12',
   // Term
   startDate: '',
   minimumTermMonths: '12',
@@ -89,6 +97,10 @@ export const PRICE_FIELDS = [
   ['allInPercent', 'Plan C commission (%)'], ['allInPeakPercent', 'Plan C peak commission (%)'],
   ['planCMinMonthly', 'Plan C minimum commission (£ a month)'], ['planCExitMinMonthly', 'Plan C early exit: at least (£ per month left)'],
   ['closureExitMonths', 'Business closes for good: early exit capped at (months)'],
+  ['goLiveWeeks', 'Go live within (weeks of getting content)'], ['designRounds', 'Design change rounds before go-live'],
+  ['uptimeTarget', 'Uptime promise (% a month)'], ['uptimeCreditPercent', 'Credit if uptime is missed (% of the month)'],
+  ['normalResponseDays', 'Normal requests answered within (working days)'], ['priceCapPercent', 'Yearly price rise cap (CPI + %)'],
+  ['nonSolicitMonths', 'No poaching staff for (months after end)'],
   ['supportHoursMonth', 'Small changes included (hours a month)'], ['urgentHours', 'Urgent faults looked at within (hours)'],
   ['appWorkPrice', 'Phone app work, Plans A and B (£)'], ['minimumTermMonths', 'Minimum term (months)'],
   ['noticeDays', 'Notice to end (days)'], ['paymentDays', 'Invoices due in (days)'],
@@ -141,7 +153,7 @@ export function cleanAgreement(input = {}) {
   if (!['yes', 'no'].includes(out.feeIncludesDelivery)) out.feeIncludesDelivery = 'yes';
   if (!['buy', 'none'].includes(out.codeOption)) out.codeOption = 'buy';
   if (!['yes', 'no'].includes(out.repayFreeMonths)) out.repayFreeMonths = 'yes';
-  for (const k of ['planCMinMonthly', 'planCExitMinMonthly', 'closureExitMonths', 'supportHoursMonth', 'urgentHours', 'appWorkPrice', 'monthlyFee', 'orderFeeCap', 'freeMonths', 'domainTransferFee', 'codeBuyoutFee', 'codeFreeAfterMonths', 'appTransferFee', 'hourlyRate', 'allInPercent', 'allInPeakPercent', 'setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
+  for (const k of ['goLiveWeeks', 'designRounds', 'uptimeTarget', 'uptimeCreditPercent', 'normalResponseDays', 'priceCapPercent', 'nonSolicitMonths', 'planCMinMonthly', 'planCExitMinMonthly', 'closureExitMonths', 'supportHoursMonth', 'urgentHours', 'appWorkPrice', 'monthlyFee', 'orderFeeCap', 'freeMonths', 'domainTransferFee', 'codeBuyoutFee', 'codeFreeAfterMonths', 'appTransferFee', 'hourlyRate', 'allInPercent', 'allInPeakPercent', 'setupFee', 'planFee', 'setupRecoveryPence', 'orderFeePence', 'orderFeePercent', 'minimumTermMonths', 'noticeDays', 'paymentDays']) {
     out[k] = out[k].replace(/[£p%,\s]/gi, '');
     if (out[k] && !/^\d+(\.\d{1,2})?$/.test(out[k])) out[k] = '';
   }
@@ -200,6 +212,20 @@ export function renderAgreement(input, { reference = '' } = {}) {
   const S = [];
   const add = (key, title, body) => S.push({ key, title, body });
 
+  const feesLine = isC
+    ? `Setup fee ${money(a.setupFee)}, then ${allIn} commission (${allInPeak} at peak times), minimum ${money(a.planCMinMonthly)} a month. No yearly fee.`
+    : `Setup fee ${money(a.setupFee)}${plan === 'B' ? ` (paid off at up to ${pence(a.setupRecoveryPence)} per card order)` : ''}, then ${yearly ? `${money(a.planFee)} a year` : `${money(a.monthlyFee)} a month`} plus ${pence(a.orderFeePence)} + ${f(a.orderFeePercent)}% per online order${a.orderFeeCap ? ` (capped at ${money(a.orderFeeCap)} a month)` : ''}.`;
+  add('glance', 'At a glance', (ref) => `
+    <p>A short summary. The full terms below are what count.</p>
+    <table class="ag-table">
+      <tr><th>Plan</th><td>Plan ${plan}: ${isC ? 'All-in-one (website, apps, phone orders, kitchen link, marketing)' : plan === 'B' ? 'website and ordering, no setup fee upfront' : 'website and ordering, setup fee upfront'}</td></tr>
+      <tr><th>What it costs</th><td>${feesLine}</td></tr>
+      <tr><th>How long</th><td>${f(a.minimumTermMonths)} months, then renews each year. ${f(a.noticeDays)} days' notice to end (section ${ref('ending')}).</td></tr>
+      <tr><th>What the Developer promises</th><td>Live within ${f(a.goLiveWeeks)} weeks of getting the menu and content; ${f(a.uptimeTarget)}% uptime or a credit; urgent faults looked at within ${f(a.urgentHours)} hours; prices only rise once a year, capped (section ${ref('prices')}).</td></tr>
+      <tr><th>Your data</th><td>Customer and order data belongs to the Restaurant. A full copy is free at any time and when the agreement ends (section ${ref('owns')}).</td></tr>
+      <tr><th>No hidden costs</th><td>Running costs and third-party costs are listed (sections ${isC ? ref('costs') : ref('fee')} and ${ref('third')}). Anything else is quoted and agreed in writing first.</td></tr>
+    </table>`);
+
   add('parties', 'Who this is between', () => `
     <table class="ag-table">
       <tr><th>The Developer ("${brand}")</th><td>${f(a.providerName)}, trading as ${brand}, web development services<br>${f(a.providerAddress)}<br>${f(a.providerEmail)}${a.providerWebsite ? ` · ${esc(a.providerWebsite)}` : ''}</td></tr>
@@ -220,7 +246,8 @@ export function renderAgreement(input, { reference = '' } = {}) {
       <tr><th>Urgent faults looked at within</th><td>${f(a.urgentHours)} hours</td></tr>
     </table>
     ${ul([
-      'New features or big changes are not included. They are quoted and agreed in writing first.',
+      `Setting up: the Developer aims to have the system live within ${f(a.goLiveWeeks)} weeks of receiving the menu, prices, photos and logins it needs. ${f(a.designRounds)} rounds of design changes are included before go-live. The Restaurant checks and approves the site before it goes live.`,
+      `New features or big changes are not included. They are quoted and agreed in writing first (section ${ref('changes')}).`,
       isC
         ? `Phone apps (App Store and Google Play) are included in Plan C (section ${ref('plan')}).`
         : `Phone apps (App Store and Google Play): not included in the yearly fee. The Restaurant pays the store accounts in its own name (Apple Developer Program about £79 a year, Google Play a one-off fee of about £20). The Developer's work to build, publish and update the apps is a separate price, agreed in writing first${a.appWorkPrice ? `: ${money(a.appWorkPrice)}` : ''}.`,
@@ -282,6 +309,7 @@ export function renderAgreement(input, { reference = '' } = {}) {
       'Calls may be recorded for training and to settle disputes. Customers hear a short message saying so. Recordings are kept for 90 days, then deleted.',
       `Mistakes: if XTRIO staff take an order wrongly, ${brand} gives back the commission on it and pays the cost of remaking it, up to the order value.`,
       `Allergies: staff pass on any allergy the customer mentions and never guess. Allergy information comes from the Restaurant's menu (section ${ref('part')}).`,
+      "Limits: XTRIO staff aim to answer every diverted call, but cannot promise to when many calls come at once or the phone network fails. XTRIO is not responsible for calls that are not diverted, for orders the kitchen cannot make, or for the food, delivery or the customer's payment. XTRIO's responsibility for a phone order is limited to what is set out under Mistakes above.",
     ]));
   }
 
@@ -293,14 +321,40 @@ export function renderAgreement(input, { reference = '' } = {}) {
     `The Developer is not currently VAT registered, so no VAT is charged. If that changes, VAT is added from the date of registration and the Restaurant is told in writing.`,
   ]));
 
-  add('late', 'Late payment', () => ul([
+  add('service', 'Service levels and support', () => ul([
+    `Uptime: the Developer aims to keep the online ordering system available ${f(a.uptimeTarget)}% of each month, not counting planned maintenance (done at quiet times, with notice where possible) and problems outside its control (section ${ref('force')}).`,
+    `Credit: if uptime falls below that in a month, the Restaurant gets a credit of ${f(a.uptimeCreditPercent)}% of that month's fees${isC ? ' and commission' : ''}, taken off the next bill, if it asks within 30 days. This credit is the Restaurant's remedy for that downtime, unless section ${ref('ending')} lets it end the agreement.`,
+    `Faults: urgent faults (customers cannot order or pay) are looked at within ${f(a.urgentHours)} hours during support hours (${f(a.supportTimes)}). Other requests are answered within ${f(a.normalResponseDays)} working days.`,
+    'Backups and security: the system is backed up every day and backups are kept for at least 30 days. The site uses SSL (https). Card details are handled by Stripe and never stored by the Developer.',
+    'Updates: the Developer keeps the software and hosting up to date and may improve the system over time, as long as the Restaurant does not lose features it relies on without being told first.',
+  ]));
+
+  add('changes', 'Changes and new work', () => ul([
+    `Small changes: up to ${f(a.supportHoursMonth)} hours a month are included. Unused hours do not carry over.`,
+    `Bigger changes or new features: the Restaurant asks by email or WhatsApp. The Developer replies with the price and timing. Work starts only when the Restaurant agrees in writing. Unless a fixed price is agreed, extra work is ${money(a.hourlyRate)} an hour.`,
+    'Changes by others: if the Restaurant, or anyone it asks, changes the website code, hosting or settings and something breaks, the Developer can charge the hourly rate to fix it.',
+  ]));
+
+  add('third', 'Third-party services', () => ul([
+    'The system uses services run by other companies, mainly Stripe (payments), Hostinger (hosting), Twilio (calls and texts), Apple and Google (app stores and maps) and a postcode lookup service. The Restaurant agrees to their terms where it needs its own account (for example Stripe and the app stores).',
+    `The Developer chooses reliable providers and manages them, but is not responsible for their outages, decisions (for example an app store rejecting an update) or price changes. Their price rises can be passed on as in section ${ref('prices')}.`,
+    `Stripe fees are charged by Stripe directly${isC ? ' and on Plan C are included in the commission' : ' to the Restaurant'}.`,
+  ]));
+
+  add('late', 'Late payment and pausing the service', () => ul([
     `If a bill is more than 30 days late, the Developer can pause support${isC ? ' and the phone order service' : ''} until it is paid, after 7 days' written notice. The website stays on for at least 30 more days.`,
     'Late payment interest: the Developer may charge interest on late bills at 8% a year above the Bank of England base rate, as UK law allows for business debts.',
   ]));
 
+  add('prices', 'Price changes', () => ul([
+    `Prices are fixed for the first ${f(a.minimumTermMonths)} months.`,
+    `After that, the Developer can change its prices once a year, at renewal, with at least 30 days' written notice. A rise is limited to the UK Consumer Prices Index (CPI) rise for the last 12 months plus ${f(a.priceCapPercent)}%.`,
+    'Costs charged by other companies (for example domain, hosting, texts, calls, app stores) can go up when theirs do, at cost, with receipts and 30 days\' notice.',
+    'If the Restaurant does not accept a price rise, it can end the agreement at renewal without any early exit charge.',
+  ]));
+
   add('term', 'How long this lasts', () => ul([
     `Starts on the start date and lasts ${f(a.minimumTermMonths)} months, then renews by itself for another 12 months each year, unless either side ends it.`,
-    "Prices can only change at renewal, with at least 30 days' written notice.",
     'Changing plan: the Restaurant can move to another plan at renewal, or sooner if both agree in writing. On moving from Plan B, any setup fee not yet paid off is paid first.',
   ]));
 
@@ -356,37 +410,47 @@ export function renderAgreement(input, { reference = '' } = {}) {
   add('gdpr', 'Customer data and GDPR (data processing agreement)', (ref) => `
     <p>The Restaurant is the data controller: the customer data is theirs. The Developer is the data processor (UK GDPR Article 28). This section is the written data processing agreement between them.</p>
     ${ul([
+      `What is processed: customers' names, phone numbers, email and delivery addresses, order history, payment status (card details are held by Stripe, never by the Developer)${isC ? ', phone call records and marketing choices' : ''}, and staff logins. It is processed to take, deliver and support orders, for as long as this agreement runs plus the return and deletion period below.`,
       `Instructions: the Developer only uses customer data to run, support and improve the website and apps${isC ? ', the phone order service and marketing' : ''}, as set out in this agreement, and follows the Restaurant's written instructions about it.`,
       `Confidentiality: the Developer, and anyone working for the Developer${isC ? ' (including phone staff)' : ''}, keeps the data private. It is never sold, shared or used for anything else.`,
       'Security: the Developer keeps data safe (strong passwords, secure hosting, backups, access only for people who need it).',
       'Data breach: if the Developer finds a data breach, it tells the Restaurant without delay, and within 72 hours at the latest, with what it knows.',
-      'Other providers: the Developer uses these trusted providers to run the service: Hostinger (hosting), Stripe (payments), Twilio (calls), text message and postcode services. It tells the Restaurant before adding a new one.',
+      'Other providers: the Developer uses these trusted providers to run the service: Hostinger (hosting), Stripe (payments), Twilio (calls), text message and postcode services. It tells the Restaurant before adding a new one, and the Restaurant may object for a good reason. The Developer stays responsible for them and makes them follow the same data rules.',
+      'Outside the UK: data is kept in the UK or EEA where possible. If a provider handles it elsewhere, the Developer makes sure legal safeguards approved under UK law are in place (for example the UK International Data Transfer Addendum).',
       isC ? 'Marketing: texts and emails are only sent to customers who have agreed to receive them, and every message has a way to unsubscribe.' : '',
       'Helping the Restaurant: the Restaurant keeps its privacy notice up to date and answers customer data requests. The Developer helps with these, and with any breach, when asked.',
       'Proof: the Developer gives the Restaurant the information it reasonably needs to show this section is being followed.',
       `At the end: the Developer returns a full copy of the data and then deletes its own copies, as in section ${ref('owns')}, unless the law says it must keep something.`,
     ])}`);
 
-  add('limits', 'Limits of responsibility', () => ul([
-    `The Developer does their best to keep the site${isC ? ', apps and phone service' : ''} running but cannot promise it will never go down. Problems with Stripe, Hostinger, phone or internet providers are outside the Developer's control.`,
-    'The Developer is not responsible for lost profit or lost orders.',
+  add('limits', 'Limits of responsibility', (ref) => ul([
+    'Nothing in this agreement limits responsibility for death or injury caused by carelessness, for fraud, or for anything else the law does not allow to be limited.',
+    "Neither side is responsible to the other for lost profit, lost orders, lost business or goodwill, or indirect losses.",
+    `Each side's total responsibility to the other in any 12 months is limited to the total fees and commission paid and payable in those 12 months. This limit does not apply to the Restaurant's duty to pay the Developer's bills, or to the cover in section ${ref('part')}.`,
     "The Developer is not responsible for the Restaurant's own content (prices, menu, allergy information, offers, photos, texts), or for anything done by the Restaurant's staff, riders or anyone else the Restaurant gives a login to.",
-    'The most the Developer has to pay for any claim is the total fees paid in the last 12 months.',
-    'Nothing here limits responsibility for fraud, or for death or injury caused by carelessness.',
+    `The Developer does its best to keep the system running and fixes faults quickly, but cannot promise it will never go down. The uptime credit in section ${ref('service')} is the remedy for downtime.`,
   ]));
 
-  add('part', "The Restaurant's part", () => ul([
+  add('force', 'Events outside our control', () => ul([
+    'Neither side is responsible for a delay or failure caused by something outside its reasonable control, such as a failure of the internet, power, phone networks or a major provider (for example Stripe or Hostinger) that it did not cause, extreme weather, fire, flood, pandemic or government action.',
+    'The side affected tells the other as soon as it can and does what it reasonably can to keep going. If the problem lasts more than 30 days, either side can end the agreement with no early exit charge.',
+  ]));
+
+  add('part', "The Restaurant's part", (ref) => ul([
     `Keep prices, menu, allergy information and opening hours correct in the admin panel (or tell the Developer).${isC ? ' Tell XTRIO straight away about items sold out, closures and changes to opening hours, so phone staff do not take orders the kitchen cannot make.' : ''}`,
-    'Keep admin passwords and staff PINs private. Follow food, allergy, licensing and consumer laws, and hold the registrations the business needs.',
+    'Give the Developer the menu, photos, logins and approvals it needs, in good time.',
+    'Content: the Restaurant has the right to use everything it gives the Developer (logo, photos, menu, texts), and it is accurate and lawful.',
+    'Laws: follow food safety, allergy, licensing (including alcohol), trading standards and consumer laws, and hold the registrations the business needs.',
+    'Fair use: not use the system to sell anything illegal, to send spam, or in a way that harms the system or other people.',
+    'Keep admin passwords and staff PINs private, and tell the Developer straight away if a login may have been misused.',
+    `No getting round the commission: while this agreement runs, the Restaurant will not switch online payments to another Stripe account or payment service, or turn off or reduce the commission, without the Developer's written agreement.${isC ? ` It will not remove the call divert without giving notice under section ${ref('ending')}.` : ''}`,
+    "Cover: if anyone makes a claim against the Developer because of the Restaurant's content, food, service or breaking these laws, the Restaurant covers the Developer's reasonable costs.",
   ]));
 
-  add('extra', 'Extra protections', (ref) => ul([
-    `Extra work: work outside the support in section ${ref('provides')} is charged at ${money(a.hourlyRate)} an hour, agreed before it starts.`,
-    `No getting round the commission: while this agreement runs, the Restaurant will not switch online payments to another Stripe account or payment service, or turn off or reduce the commission, without the Developer's written agreement.${isC ? ` It will not remove the call divert without notice under section ${ref('ending')}.` : ''}`,
-    'Changes by others: if the Restaurant, or anyone it asks, changes the website code, hosting or settings and something breaks, the Developer can charge the hourly rate to fix it.',
-    "Restaurant's content and food: the Restaurant is responsible for its prices, menu, allergy information, offers, photos and texts (and has the right to use them), and for its food and service. If anyone makes a claim against the Developer because of these, the Restaurant covers the cost.",
-    "Cost rises: if the Developer's costs for hosting, domain or other services go up, the Developer can pass the rise on at renewal, with receipts and 30 days' written notice.",
-    'Credit: the website may show a small "Website by XTRIO" link in the footer, and the Developer may show the website in their portfolio.',
+  add('confidential', 'Confidentiality', () => ul([
+    "Each side keeps the other's private business information (such as prices, sales figures, customer data, logins and how the system works) confidential, and only uses it for this agreement.",
+    "This does not apply to information that is already public, or that the law, a court or a regulator requires to be shared.",
+    'This continues for 3 years after the agreement ends (and for as long as needed for customer data and logins).',
   ]));
 
   add('access', 'Developer access and testing', (ref) => ul([
@@ -402,12 +466,26 @@ export function renderAgreement(input, { reference = '' } = {}) {
     `When the agreement ends: the Restaurant can ask in writing for ${brand}'s access to be removed. ${brand} then removes its developer login and test accounts within 7 days, after the handover in section ${ref('owns')}, and confirms this in writing.`,
   ]));
 
-  add('general', 'General', () => ul([
+  add('staff', 'Staff', () => ul([
+    `While this agreement runs and for ${f(a.nonSolicitMonths)} months after it ends, neither side will hire or try to hire anyone who worked for the other side on this work${isC ? ' (including XTRIO phone staff)' : ''}, without the other side's written agreement. Normal job adverts that someone answers on their own are fine.`,
+  ]));
+
+  add('disputes', 'If there is a problem', () => ul([
+    'Talk first: either side can raise a problem in writing. Both sides will try in good faith to sort it out within 14 days, with the owner of each business involved.',
+    'Mediation: if that does not work, either side can suggest mediation with an independent mediator (for example through CEDR or the Civil Mediation Council), with the cost shared equally. Nobody has to agree to mediation, but both sides will consider it before going to court.',
+    'Courts: either side can go to court at any time to recover unpaid bills or to protect its rights urgently.',
+  ]));
+
+  add('general', 'General', (ref) => ul([
     'Any change to this agreement must be in writing and agreed by both. This agreement is the whole agreement between the two sides about this work.',
-    'Notices: formal notices are sent by email to the addresses in section 1. WhatsApp is fine for day-to-day requests but is not formal notice.',
+    `Notices: formal notices are sent by email to the addresses in section ${ref('parties')}. WhatsApp is fine for day-to-day requests but is not formal notice.`,
     `Who signs: the person signing for the Restaurant confirms they are entitled to sign this agreement for the business, and to connect its domain and Stripe account. ${individual ? 'As the agreement is with them personally, they are personally responsible for it, including paying, even if the business is owned by or later run through someone else.' : 'If they are not, they are personally responsible for it.'} The Restaurant tells the Developer within 14 days if it stops running the business or the business changes hands.`,
-    'Transfer: the Restaurant cannot pass this agreement to someone else (for example on a sale of the business) without the Developer\'s written agreement, which will not be unreasonably refused.',
+    'Transfer: the Restaurant cannot pass this agreement to someone else (for example on a sale of the business) without the Developer\'s written agreement, which will not be unreasonably refused. The Developer can pass it to a company it owns or controls, after telling the Restaurant in writing.',
     'Signing online: both sides agree this agreement can be signed electronically, that an electronic signature is as valid as a handwritten one, and that the Developer\'s record of signing is evidence of it.',
+    'Severance and waiver: if a court finds part of this agreement unenforceable, the rest still applies. Not enforcing a right straight away does not mean giving it up.',
+    'Only the two sides to this agreement can enforce it (no rights for anyone else under the Contracts (Rights of Third Parties) Act 1999).',
+    'Partnership: this agreement does not make the two sides partners, and neither can make commitments for the other.',
+    'What continues after the end: the sections on payments owed, exit charges, ownership, data, confidentiality, responsibility, staff and disputes keep applying after the agreement ends.',
     'This agreement is under the law of England and Wales, and the courts of England and Wales deal with any dispute.',
   ]));
 

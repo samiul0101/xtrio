@@ -302,6 +302,21 @@
           <label>Urgent faults looked at within (hours)<input name="urgentHours" inputmode="numeric" /></label>
         </div>
         <label>Support hours<input name="supportTimes" maxlength="120" /></label>
+        <h3>Service promises</h3>
+        <p class="ag-hint">What the client is promised. These make the agreement fairer for the client and are shown in "At a glance".</p>
+        <div class="form__row ag-row3">
+          <label>Live within (weeks)<input name="goLiveWeeks" inputmode="numeric" /></label>
+          <label>Design change rounds included<input name="designRounds" inputmode="numeric" /></label>
+          <label>Other requests answered within (working days)<input name="normalResponseDays" inputmode="numeric" /></label>
+        </div>
+        <div class="form__row ag-row3">
+          <label>Uptime promise (% a month)<input name="uptimeTarget" inputmode="decimal" /></label>
+          <label>Credit if uptime missed (% of month's fees)<input name="uptimeCreditPercent" inputmode="decimal" /></label>
+          <label>Yearly price rise cap (CPI + %)<input name="priceCapPercent" inputmode="decimal" /></label>
+        </div>
+        <div class="form__row">
+          <label>No poaching staff for (months after end)<input name="nonSolicitMonths" inputmode="numeric" /></label>
+        </div>
         <div class="form__row ag-row3">
           <label>Minimum term (months)<input name="minimumTermMonths" inputmode="numeric" /></label>
           <label>Notice after that (days)<input name="noticeDays" inputmode="numeric" /></label>
