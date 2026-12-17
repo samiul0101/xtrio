@@ -1,5 +1,6 @@
 // Starting plans, used only the first time the database is empty.
-// After that, edit plans from /admin.
+// After that, edit plans from /admin. Plans in ADDED_PLANS are added once to an
+// existing database (see server.js), so a plan you delete later stays deleted.
 export const DEFAULT_PLANS = [
   {
     name: 'Plan A',
@@ -43,6 +44,28 @@ export const DEFAULT_PLANS = [
     sortOrder: 20,
   },
   {
+    name: 'Plan C',
+    category: 'restaurant',
+    badge: 'All-in-one',
+    price: '9%',
+    pricePeriod: 'per order',
+    priceNote: '10% on Fridays, Saturdays and after 10pm. Setup fee only, no plan fee. Stripe fees included.',
+    description: 'Everything done for you: ordering website, your own iPhone and Android apps, a phone order service for missed calls, and marketing. You pay a setup fee, then commission only.',
+    features: [
+      'Everything in Plan A',
+      'Your own iPhone and Android apps',
+      'Phone order service when you are busy or miss a call',
+      'Kitchen screen or printer for every order',
+      'Google profile, text and email offers',
+      'Monthly report of orders, sales and calls',
+      'No plan fee, Stripe fees included, no monthly cap',
+    ],
+    ctaLabel: 'Choose Plan C',
+    highlighted: false,
+    visible: true,
+    sortOrder: 25,
+  },
+  {
     name: 'Custom build',
     category: 'custom',
     badge: 'Any business',
@@ -63,3 +86,6 @@ export const DEFAULT_PLANS = [
     sortOrder: 30,
   },
 ];
+
+/** Plans added after launch: inserted once into existing databases, by name. */
+export const ADDED_PLANS = DEFAULT_PLANS.filter((p) => p.name === 'Plan C');
