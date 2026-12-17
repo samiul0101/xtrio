@@ -57,7 +57,6 @@ Go to `https://xtrio.co.uk/admin`, log in with `ADMIN_PASSWORD`, and click a pla
 
 ## To do
 
-- **Contact form is not wired to a server.** On submit it opens the visitor's email app with the enquiry pre-filled to `hello@xtrio.co.uk` (see `CONTACT_EMAIL` in `src/main.js`).
-- `hello@xtrio.co.uk` must exist as a real mailbox (or forwarder) before launch.
+- **Contact form is not wired to a server.** On submit it opens the visitor's email app with the enquiry pre-filled to `xtrio.co.uk@gmail.com` (see `CONTACT_EMAIL` in `src/main.js`).
 - Starting plan prices come from the 17 Dec 2026 pricing notes; setup fee and yearly fee amounts aren't shown yet. Set them in `/admin`.
 - Add a privacy policy page once the form collects data on a server.
