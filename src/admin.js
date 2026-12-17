@@ -55,6 +55,7 @@ const ACTIVITY = {
   'client.document': 'Document uploaded', 'client.document.deleted': 'Document deleted',
   'agreement.created': 'Agreement created', 'agreement.sent': 'Agreement signed for XTRIO and sent', 'agreement.signed': 'Agreement signed by client',
   'agreement.withdrawn': 'Agreement withdrawn', 'agreement.deleted': 'Agreement deleted', 'agreement.defaults': 'Default agreement prices changed', 'agreement.document': 'Client uploaded a document',
+  'email.test': 'Test email', 'quote.received': 'Quote request received', 'quote.updated': 'Quote request updated', 'quote.deleted': 'Quote request deleted',
   'plan.created': 'Plan added', 'plan.updated': 'Plan updated', 'plan.deleted': 'Plan deleted',
 };
 let meta = { statuses: STATUS, industries: {}, fileKinds: {} };
@@ -102,12 +103,14 @@ async function refreshCounts() {
   $('#nav-clients').textContent = clients.filter((c) => c.status !== 'ended').length || '';
   $('#nav-agreements').textContent = waiting || '';
   $('#nav-agreements').title = waiting ? `${waiting} waiting for signature` : '';
+  api('/api/admin/quotes').then((r) => { $('#nav-quotes').textContent = r.items.filter((q) => q.status === 'new').length || ''; }).catch(() => {});
 }
 
 /* ---------- router ---------- */
 const routes = {
   overview: renderOverview,
   clients: (id) => (id ? renderClient(id) : renderClients()),
+  quotes: renderQuotes,
   agreements: renderAgreements,
   plans: renderPlans,
   activity: renderActivity,
@@ -193,6 +196,7 @@ $('#page').addEventListener('click', (e) => {
   if (t.dataset.open === 'client') go(`#/clients/${t.dataset.id}`);
   else if (t.dataset.open === 'agreement') openAgreement(t.dataset.id).catch((err) => toast(err.message, true));
   else if (t.dataset.open === 'agreements') go('#/agreements');
+  else if (t.dataset.open === 'quotes') go('#/quotes');
 });
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]');
@@ -532,6 +536,7 @@ async function renderPlans() {
         ${p.badge ? `<span class="plan__badge">${esc(p.badge)}</span>` : ''}
         <b class="plan__name">${esc(p.name)}</b>
         <span class="plan__price">${esc(p.price || '—')} <small>${esc(p.pricePeriod)}</small></span>
+        <small class="muted">${p.showPrice ? 'Price shown on website' : 'Website shows “Get a quote”'}</small>
         ${p.priceNote ? `<small class="muted">${esc(p.priceNote)}</small>` : ''}
         <span class="plan__feat">${p.features.length} feature${p.features.length === 1 ? '' : 's'} · order ${p.sortOrder}</span>
         <span class="plan__edit">Edit plan</span>
@@ -579,12 +584,90 @@ $('#delete-plan').addEventListener('click', guard(async () => {
   pDialog.close(); toast('Plan deleted.'); await renderPlans();
 }));
 
+
+/* ---------- quote requests ---------- */
+let quoteFilter = '';
+async function renderQuotes() {
+  setPage('Quote requests', '', '<a class="btn btn--sm btn--ghost" href="/#quote" target="_blank" rel="noopener">View form ↗</a>');
+  const [{ items, statuses }, mail] = await Promise.all([api('/api/admin/quotes'), api('/api/admin/email')]);
+  const counts = Object.fromEntries(Object.keys(statuses).map((k) => [k, items.filter((q) => q.status === k).length]));
+  const shown = items.filter((q) => !quoteFilter || q.status === quoteFilter);
+  $('#nav-quotes').textContent = counts.new || '';
+  $('#page').innerHTML = `
+    <p class="muted intro">Requests sent from the "Get a quote" form on your website. Reply, set a status as you go, and turn a good lead into a client in one click.</p>
+    <section class="card mailbar ${mail.configured ? 'is-on' : ''}">
+      <span class="mailbar__dot" aria-hidden="true"></span>
+      <div><b>Email alerts ${mail.configured ? 'on' : 'off'}</b>
+        <small>${mail.configured ? `Every new request is emailed to ${esc(mail.to)} (sent through ${esc(mail.host)}).` : `Add SMTP settings on Hostinger to get an email at ${esc(mail.to)} for every new request. See README, "Email alerts".`}</small></div>
+      ${mail.configured ? '<button type="button" class="btn btn--sm btn--ghost" id="mail-test">Send test email</button>' : ''}
+    </section>
+    <div class="toolbar"><div class="chips" id="quote-chips">
+      <button type="button" data-status="" class="${quoteFilter ? '' : 'is-on'}">All <b>${items.length}</b></button>
+      ${Object.entries(statuses).map(([k, l]) => `<button type="button" data-status="${k}" class="${quoteFilter === k ? 'is-on' : ''}">${l} <b>${counts[k]}</b></button>`).join('')}
+    </div></div>
+    ${shown.length ? `<div class="quotes">${shown.map((q) => {
+      const wa = waNumber(q.phone);
+      const subject = encodeURIComponent(`Your XTRIO quote${q.package ? `: ${q.package}` : ''}`);
+      return `<article class="card quote" data-id="${esc(q.id)}">
+        <header class="quote__head">
+          <span class="avatar">${esc(initials(q.business || q.name))}</span>
+          <div><b>${esc(q.business || q.name)}</b><small>${esc(q.business ? q.name : '')}${q.business ? ' · ' : ''}${esc(ago(q.createdAt))}${q.emailed === false ? ` · <span title="${esc(q.emailError)}">email alert failed</span>` : ''}</small></div>
+          <select class="quote__status" aria-label="Status">${Object.entries(statuses).map(([k, l]) => `<option value="${k}" ${q.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        </header>
+        <dl class="quote__facts">
+          ${q.package ? `<div><dt>Interested in</dt><dd>${esc(q.package)}</dd></div>` : ''}
+          ${q.budget ? `<div><dt>Budget</dt><dd>${esc(q.budget)}</dd></div>` : ''}
+          ${q.timeline ? `<div><dt>Timeline</dt><dd>${esc(q.timeline)}</dd></div>` : ''}
+          <div><dt>Email</dt><dd><a href="mailto:${esc(q.email)}?subject=${subject}">${esc(q.email)}</a></dd></div>
+          ${q.phone ? `<div><dt>Phone</dt><dd><a href="tel:${esc(q.phone)}">${esc(q.phone)}</a></dd></div>` : ''}
+          ${q.website ? `<div><dt>Current website</dt><dd>${esc(q.website)}</dd></div>` : ''}
+        </dl>
+        <p class="quote__msg">${esc(q.message)}</p>
+        <label class="quote__notes">Your notes<textarea rows="2" placeholder="Price discussed, next steps…">${esc(q.notes)}</textarea></label>
+        <footer class="quote__actions">
+          <a class="btn btn--sm" href="mailto:${esc(q.email)}?subject=${subject}">Reply by email</a>
+          ${wa ? `<a class="btn btn--sm btn--ghost" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          ${q.clientId ? `<a class="btn btn--sm btn--ghost" href="#/clients/${esc(q.clientId)}">Open client</a>` : '<button type="button" class="btn btn--sm btn--ghost" data-q="client">Make client</button>'}
+          <span></span>
+          <button type="button" class="btn btn--sm btn--danger" data-q="delete">Delete</button>
+        </footer>
+      </article>`;
+    }).join('')}</div>` : `<div class="empty"><h2>${items.length ? 'Nothing here' : 'No quote requests yet'}</h2><p>${items.length ? 'No requests with this status.' : 'When someone fills in the quote form on your website, it shows up here.'}</p></div>`}`;
+
+  $('#mail-test')?.addEventListener('click', guard(async (e) => {
+    e.target.disabled = true;
+    try { const r = await api('/api/admin/email/test', { method: 'POST' }); toast(`Test email sent to ${r.to}.`); } finally { e.target.disabled = false; }
+  }));
+  $('#quote-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-status]'); if (!b) return;
+    quoteFilter = b.dataset.status; renderQuotes().catch((err) => toast(err.message, true));
+  });
+  const list = $('#page .quotes');
+  if (!list) return;
+  list.addEventListener('change', guard(async (e) => {
+    const card = e.target.closest('.quote');
+    if (e.target.matches('.quote__status')) { await api(`/api/admin/quotes/${card.dataset.id}`, { method: 'PUT', body: { status: e.target.value } }); toast('Status updated.'); refreshCounts(); }
+    if (e.target.matches('textarea')) { await api(`/api/admin/quotes/${card.dataset.id}`, { method: 'PUT', body: { notes: e.target.value } }); toast('Notes saved.'); }
+  }));
+  list.addEventListener('click', guard(async (e) => {
+    const b = e.target.closest('[data-q]'); if (!b) return;
+    const card = b.closest('.quote'); const id = card.dataset.id;
+    if (b.dataset.q === 'delete') {
+      if (!confirm('Delete this quote request? This can\'t be undone.')) return;
+      await api(`/api/admin/quotes/${id}`, { method: 'DELETE' }); toast('Quote request deleted.'); await renderQuotes();
+    } else if (b.dataset.q === 'client') {
+      const r = await api(`/api/admin/quotes/${id}/client`, { method: 'POST' });
+      toast('Client added as a lead.'); go(`#/clients/${r.clientId}`);
+    }
+  }));
+}
+
 /* ---------- activity ---------- */
 async function renderActivity() {
   setPage('Activity log');
   const type = query().get('type') || '';
   const items = await api(`/api/admin/activity?limit=300${type ? `&type=${encodeURIComponent(type)}` : ''}`);
-  const filters = { '': 'Everything', login: 'Sign-ins', client: 'Clients', agreement: 'Agreements', plan: 'Plans' };
+  const filters = { '': 'Everything', login: 'Sign-ins', quote: 'Quotes', client: 'Clients', agreement: 'Agreements', plan: 'Plans' };
   $('#page').innerHTML = `
     <div class="toolbar"><div class="chips">${Object.entries(filters).map(([k, l]) => `<a href="#/activity${k ? `?type=${k}` : ''}" class="${type === k ? 'is-on' : ''}">${l}</a>`).join('')}</div></div>
     <section class="card">${activityList(items)}</section>

@@ -107,6 +107,8 @@ export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans
         if (c.nextActionDue && (c.nextActionDue < today || soon(c.nextActionDue, 7))) attention.push({ level: c.nextActionDue < today ? 'warn' : 'info', kind: 'client', id: c.id, title: `${c.name}: ${c.nextAction || 'follow up'}`, detail: c.nextActionDue < today ? `Overdue since ${c.nextActionDue}` : `Due ${c.nextActionDue}` });
         if (c.status === 'active' && soon(c.renewalDate, 30)) attention.push({ level: 'info', kind: 'client', id: c.id, title: `${c.name}: renewal coming up`, detail: `Renews ${c.renewalDate}` });
       }
+      const newQuotes = (await lazyCollection('quote_requests').list()).filter((q) => q.status === 'new');
+      if (newQuotes.length) attention.unshift({ level: 'warn', kind: 'quotes', title: `${newQuotes.length} new quote request${newQuotes.length === 1 ? '' : 's'} from the website`, detail: newQuotes.slice(0, 3).map((q) => q.business || q.name).join(', ') });
       const unlinked = ags.filter((a) => !a.clientId && a.status !== 'cancelled');
       if (unlinked.length) attention.push({ level: 'info', kind: 'agreements', title: `${unlinked.length} agreement${unlinked.length === 1 ? '' : 's'} not linked to a client`, detail: 'Open the agreement and pick a client' });
       attention.sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1));

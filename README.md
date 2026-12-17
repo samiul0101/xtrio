@@ -79,8 +79,27 @@ Have a solicitor review the template before relying on it.
 - `server.js`, `server/`: Express server, auth, plans storage
 - `public/brand/`: ocean logo set (SVG)
 
+## Quote requests and email alerts
+
+The "Get a quote" form on the site posts to `/api/quote`. Every request is saved and shows in the admin under **Quote requests** (and on the Overview while it's new). From there you can reply, set a status, keep notes and turn a request into a client.
+
+Email alerts: add these environment variables on Hostinger to get an email for every new request (reply-to is set to the customer, so you can answer straight from your inbox):
+
+| Name | Value |
+| --- | --- |
+| `SMTP_HOST` | `smtp.gmail.com` for Gmail, `smtp.hostinger.com` for Hostinger Email |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | The mailbox that sends, e.g. `xtrio.co.uk@gmail.com` |
+| `SMTP_PASS` | For Gmail, an **App password** (Google Account → Security → 2-Step Verification → App passwords), not your normal password |
+| `NOTIFY_EMAIL` | Optional. Where alerts go (default `xtrio.co.uk@gmail.com`) |
+
+Use **Send test email** on the Quote requests page to check it works.
+
+## Plan prices on the website
+
+Plans show "Tailored quote" and a "Get a quote" button instead of a price, so each client gets a negotiated quote. To show a plan's price, tick **Show price on website** on that plan in the admin.
+
 ## To do
 
-- **Contact form is not wired to a server.** On submit it opens the visitor's email app with the enquiry pre-filled to `xtrio.co.uk@gmail.com` (see `CONTACT_EMAIL` in `src/main.js`).
 - Starting plan prices come from the 17 Dec 2026 pricing notes; setup fee and yearly fee amounts aren't shown yet. Set them in `/admin`.
 - Add a privacy policy page once the form collects data on a server.

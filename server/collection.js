@@ -97,10 +97,15 @@ export async function createCollection(table) {
   }
 }
 
-/** Wrap a promised collection so callers don't have to await it first. */
+/** Wrap a promised collection so callers don't have to await it first.
+ * One instance per table, so file-backed collections share a single cache. */
+const opened = new Map();
 export function lazyCollection(table) {
+  if (opened.has(table)) return opened.get(table);
   const ready = createCollection(table);
   ready.catch((e) => console.error(`${table} storage failed to start:`, e));
   const call = (m) => async (...args) => (await ready)[m](...args);
-  return { ready, list: call('list'), get: call('get'), put: call('put'), remove: call('remove'), removeWhere: call('removeWhere'), trim: call('trim') };
+  const c = { ready, list: call('list'), get: call('get'), put: call('put'), remove: call('remove'), removeWhere: call('removeWhere'), trim: call('trim') };
+  opened.set(table, c);
+  return c;
 }

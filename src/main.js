@@ -33,77 +33,119 @@ const io = new IntersectionObserver(
   { threshold: 0.12 }
 );
 const reveal = (el) => { el.classList.add('reveal'); io.observe(el); };
-document.querySelectorAll('.card, .steps li, .project, .pricing, .contact, .section__head').forEach(reveal);
+document.querySelectorAll('.card, .steps li, .project, .feature, .compare, .calc, .why article, .faq__list, .contact, .section__head').forEach(reveal);
+
+// Delivery app commission calculator
+const calcSales = document.getElementById('calc-sales');
+const calcRate = document.getElementById('calc-rate');
+const gbp = (n) => `£${Math.round(n).toLocaleString('en-GB')}`;
+function drawCalc() {
+  const sales = Number(calcSales.value); const rate = Number(calcRate.value);
+  document.getElementById('calc-out').textContent = gbp(sales);
+  document.getElementById('calc-month').textContent = gbp(sales * rate);
+  document.getElementById('calc-year').textContent = gbp(sales * rate * 12);
+  calcSales.style.setProperty('--p', `${((sales - calcSales.min) / (calcSales.max - calcSales.min)) * 100}%`);
+}
+calcSales.addEventListener('input', drawCalc); calcRate.addEventListener('change', drawCalc); drawCalc();
 
 // Plans (managed in /admin, served by /api/plans)
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const GROUPS = { restaurant: 'Restaurants, takeaways & food delivery', custom: 'Custom websites & apps' };
 const planList = document.getElementById('plans-list');
-const serviceSelect = document.querySelector('#contact-form select[name="service"]');
+const packageSelect = document.getElementById('quote-package');
+const quoteForm = document.getElementById('quote-form');
+let activeTab = 'restaurant';
+let allPlans = [];
 
 function planCard(p) {
+  // Prices stay private unless the plan is set to show them in /admin, so every client gets a tailored quote.
+  const price = p.showPrice && p.price
+    ? `<div class="plan__price"><strong>${esc(p.price)}</strong>${p.pricePeriod ? `<span>${esc(p.pricePeriod)}</span>` : ''}</div>${p.priceNote ? `<p class="plan__note">${esc(p.priceNote)}</p>` : ''}`
+    : '<div class="plan__price plan__price--quote"><strong>Tailored quote</strong><span>priced to fit your business</span></div>';
+  const cta = p.showPrice ? (p.ctaLabel || 'Get started') : 'Get a quote';
   return `<article class="plan${p.highlighted ? ' plan--hl' : ''}">
+    ${p.highlighted ? '<span class="plan__ribbon">Most popular</span>' : ''}
     ${p.badge ? `<span class="plan__badge">${esc(p.badge)}</span>` : ''}
     <h3>${esc(p.name)}</h3>
     ${p.description ? `<p class="plan__desc">${esc(p.description)}</p>` : ''}
-    <div class="plan__price"><strong>${esc(p.price)}</strong>${p.pricePeriod ? `<span>${esc(p.pricePeriod)}</span>` : ''}</div>
-    ${p.priceNote ? `<p class="plan__note">${esc(p.priceNote)}</p>` : ''}
+    ${price}
     ${p.features?.length ? `<ul class="ticks ticks--col ticks--sm">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-    <a class="btn${p.highlighted ? '' : ' btn--ghost'}" href="#contact" data-plan="${esc(p.name)}">${esc(p.ctaLabel || 'Get started')}</a>
+    <a class="btn${p.highlighted ? '' : ' btn--ghost'}" href="#quote" data-pick="${esc(p.name)}">${esc(cta)}</a>
   </article>`;
 }
+
+function drawPlans() {
+  const items = allPlans.filter((p) => p.category === activeTab);
+  planList.dataset.count = String(items.length);
+  planList.innerHTML = items.length ? items.map(planCard).join('') : '<p class="plans__loading">New packages coming soon. <a href="#quote">Ask us for a quote</a>.</p>';
+  planList.querySelectorAll('.plan').forEach((el) => el.classList.add('is-in'));
+}
+
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  activeTab = b.dataset.tab;
+  for (const t of document.querySelectorAll('.tabs [data-tab]')) t.setAttribute('aria-selected', String(t === b));
+  drawPlans();
+});
 
 async function loadPlans() {
   try {
     const res = await fetch('/api/plans', { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(res.status);
-    const plans = await res.json();
-    if (!plans.length) throw new Error('empty');
-    const html = Object.entries(GROUPS).map(([key, label]) => {
-      const items = plans.filter((p) => p.category === key);
-      return items.length ? `<h3 class="plans__group">${esc(label)}</h3>${items.map(planCard).join('')}` : '';
-    }).join('');
-    planList.innerHTML = html;
-    planList.querySelectorAll('.plan').forEach(reveal);
-    // Offer each plan in the contact form
-    [...plans].reverse().forEach((p) => {
-      const o = document.createElement('option');
-      o.textContent = p.name;
-      serviceSelect.insertBefore(o, serviceSelect.firstChild);
-    });
+    allPlans = await res.json();
+    if (!allPlans.length) throw new Error('empty');
+    drawPlans();
+    // Offer each plan in the quote form
+    const groups = { restaurant: 'Restaurants & takeaways', custom: 'Websites & apps' };
+    for (const [key, label] of Object.entries(groups)) {
+      const items = allPlans.filter((p) => p.category === key);
+      if (!items.length) continue;
+      const g = document.createElement('optgroup'); g.label = label;
+      for (const p of items) { const o = document.createElement('option'); o.value = o.textContent = p.name; g.append(o); }
+      packageSelect.append(g);
+    }
   } catch {
-    planList.innerHTML = '<p class="plans__loading">Plans are being updated. <a href="#contact">Get in touch</a> for prices.</p>';
+    planList.innerHTML = '<p class="plans__loading">Plans are being updated. <a href="#quote">Ask us for a quote</a>.</p>';
   }
 }
-planList.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-plan]');
-  if (a) serviceSelect.value = a.dataset.plan;
+// Any "Get a quote" button for a plan preselects it in the form
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-pick]');
+  if (!a) return;
+  const name = a.dataset.pick;
+  if (![...packageSelect.options].some((o) => o.value === name)) { const o = document.createElement('option'); o.value = o.textContent = name; packageSelect.append(o); }
+  packageSelect.value = name;
 });
 loadPlans();
 
-// Contact form
-// There is no server-side handler yet, so this opens the visitor's email app
-// with the enquiry pre-filled. Swap for a real endpoint (e.g. Formspree or a
-// small API) when one is set up.
+// Quote form: saved to the admin dashboard (Quote requests). Falls back to email if the server can't be reached.
 const CONTACT_EMAIL = 'xtrio.co.uk@gmail.com';
-const form = document.getElementById('contact-form');
-const note = form.querySelector('.form__note');
-form.addEventListener('submit', (e) => {
+const note = quoteForm.querySelector('.form__note');
+quoteForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const data = Object.fromEntries(new FormData(form));
-  if (!data.name.trim() || !data.message.trim() || !form.email.checkValidity() || !data.email.trim()) {
-    note.textContent = 'Please add your name, a valid email and a message.';
-    note.classList.add('is-error');
+  const data = Object.fromEntries(new FormData(quoteForm));
+  if (!data.name.trim() || !data.message.trim() || !data.email.trim() || !quoteForm.email.checkValidity()) {
+    note.textContent = 'Please add your name, a valid email and a short message.';
+    note.className = 'form__note is-error';
     return;
   }
-  note.classList.remove('is-error');
-  const subject = `Website enquiry: ${data.service}${data.business ? ` (${data.business})` : ''}`;
-  const lines = [`Name: ${data.name}`];
-  if (data.business) lines.push(`Business: ${data.business}`);
-  lines.push(`Email: ${data.email}`);
-  if (data.phone) lines.push(`Phone: ${data.phone}`);
-  lines.push(`Service: ${data.service}`, '', data.message);
-  const body = lines.join('\n');
-  window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  note.textContent = `Your email app should open now. If it doesn't, email us at ${CONTACT_EMAIL}.`;
+  const btn = quoteForm.querySelector('button[type="submit"]');
+  btn.disabled = true; note.className = 'form__note'; note.textContent = 'Sending…';
+  try {
+    const res = await fetch('/api/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'send failed');
+    quoteForm.innerHTML = `<div class="form__done"><span class="form__done-icon" aria-hidden="true">✓</span><h3>Thank you, ${esc(data.name.split(' ')[0])}!</h3><p>Your request is with us. We'll reply to <b>${esc(data.email)}</b> within one working day.</p><p class="muted">Anything to add? Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p></div>`;
+  } catch (err) {
+    btn.disabled = false;
+    const subject = encodeURIComponent(`Quote request${data.business ? `: ${data.business}` : ''}`);
+    const lines = [`Name: ${data.name}`];
+    if (data.business) lines.push(`Business: ${data.business}`);
+    lines.push(`Email: ${data.email}`);
+    if (data.phone) lines.push(`Phone: ${data.phone}`);
+    if (data.package) lines.push(`Interested in: ${data.package}`);
+    lines.push(`Budget: ${data.budget}`, `Timeline: ${data.timeline}`, '', data.message);
+    const body = encodeURIComponent(lines.join('\n'));
+    note.className = 'form__note is-error';
+    note.innerHTML = `${esc(err.message !== 'send failed' ? err.message : "Sorry, that didn't send.")} You can <a href="mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}">email us instead</a>.`;
+  }
 });
