@@ -1,11 +1,13 @@
 // Monitor page: every restaurant at a glance, open alerts with "Call owner", and alerts on this phone.
 import './monitor.css';
+import { createAlarmPhones } from './alarm-phone.js';
 
 const LEVEL = { red: 'Needs you now', amber: 'Look today', green: 'All good', off: 'Not reporting' };
 const REFRESH_MS = 15e3;
 
 export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage, waNumber }) {
   let data = null; let timer = null; let newKey = null;
+  const alarmPhones = createAlarmPhones({ api, esc, ago, guard, toast });
   const onPage = () => /^#\/monitor\b/.test(location.hash) && !$('#app').hidden;
   const tel = (p) => String(p || '').replace(/[^\d+]/g, '');
   const callBtn = (r) => (tel(r.phone) ? `<a class="btn btn--sm" href="tel:${esc(tel(r.phone))}">Call ${esc(r.owner || 'owner')}</a>` : `<a class="btn btn--sm btn--ghost" href="#/clients/${esc(r.clientId || r.id)}">Add owner's phone</a>`);
@@ -61,11 +63,11 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
 
   async function draw() {
     const d = data; const mine = await deviceId(); const on = d.push.devices.some((x) => x.id === mine);
-    const warn = !d.email && !d.push.devices.length;
+    const warn = !d.email && !d.push.devices.length && !alarmPhones.works();
     $('#page').innerHTML = `
       ${d.alerts.length ? `<section class="card"><div class="card__head"><h2>Open alerts</h2></div><ul class="mon-alerts">${d.alerts.map(alertRow).join('')}</ul></section>`
       : d.restaurants.length ? '<section class="card mon-clear"><b>All clear</b><span class="muted">Nothing needs you right now.</span></section>' : ''}
-      ${warn && d.restaurants.length ? '<section class="card card--warn"><p class="pad"><b>You will not hear about problems yet.</b> Turn on alerts on your phone below, or set up email alerts.</p></section>' : ''}
+      ${warn && d.restaurants.length ? '<section class="card card--warn" id="mon-warn"><p class="pad"><b>You will not hear about problems yet.</b> Turn on alerts on your phone below, or set up email alerts.</p></section>' : ''}
       ${d.restaurants.length ? `<section class="mon-grid">${d.restaurants.map(card).join('')}</section>`
       : '<div class="empty"><h2>No restaurant is connected yet</h2><p>Press "Connect a restaurant" to get a key, then paste it on that restaurant\'s Developer page.</p></div>'}
       <section class="card"><div class="card__head"><h2>Alerts on your phone</h2></div>
@@ -74,7 +76,10 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
           ${d.push.devices.length ? '<button type="button" class="btn btn--sm btn--ghost" data-push-test>Send a test alert</button>' : ''}</div>
         ${d.push.devices.length ? `<ul class="mon-devices">${d.push.devices.map((x) => `<li><span>${esc(x.name)}${x.id === mine ? ' (this one)' : ''}<small>Added ${esc(fmt(x.createdAt))}</small></span><button type="button" class="link link--danger" data-push-off="${esc(x.id)}">Remove</button></li>`).join('')}</ul>` : ''}
       </section>
+      <section id="alarm-phones"></section>
       ${d.history.length ? `<section class="card"><div class="card__head"><h2>Solved</h2></div><ul class="feed">${d.history.map((a) => `<li><span class="feed__dot"></span><span><b>${esc(a.client)}: ${esc(a.title)}</b><small>${esc(fmt(a.createdAt))} · solved ${esc(ago(a.resolvedAt))}</small></span></li>`).join('')}</ul></section>` : ''}`;
+    if (window.XtrioApp) $('#alarm-phones').previousElementSibling.remove();   // the Android app has its own alarm
+    $('#alarm-phones').replaceWith(alarmPhones.section); alarmPhones.refresh().then(() => { if (alarmPhones.works()) $('#mon-warn')?.remove(); });
   }
   async function load() {
     data = await api('/api/admin/monitor'); badge(data);

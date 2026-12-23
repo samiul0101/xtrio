@@ -10,6 +10,7 @@ import { createAuth } from './server/auth.js';
 import { lazyCollection } from './server/collection.js';
 import { mountAdminRoutes } from './server/admin-routes.js';
 import { mountQuoteRoutes } from './server/quotes.js';
+import { mountAlarmPhones } from './server/alarm-phones.js';
 import { mountMonitorRoutes } from './server/monitor.js';
 import { createAgreementStore, newAgreement } from './server/agreements.js';
 import { createFileStore, newFileRecord, sniffType, FILE_KINDS, MAX_FILE_BYTES, MAX_FILES_PER_AGREEMENT } from './server/agreement-files.js';
@@ -136,6 +137,7 @@ app.delete('/api/admin/plans/:id', requireAdmin, async (req, res, next) => {
 const admin = mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans: store, agreementsReady, filesReady });
 mountQuoteRoutes(app, { requireAdmin, log });
 monitor = mountMonitorRoutes(app, { requireAdmin, log });
+mountAlarmPhones(app, { requireAdmin, log, monitor });
 
 /* ---------- client agreements ---------- */
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
