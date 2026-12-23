@@ -119,7 +119,9 @@ export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans
         const mine = ags.filter((a) => a.clientId === c.id);
         if (c.status === 'active' && !mine.some((a) => a.status === 'signed')) attention.push({ level: 'warn', kind: 'client', id: c.id, title: `${c.name}: active but no signed agreement`, detail: 'Create one from the client page' });
         if (c.nextActionDue && (c.nextActionDue < today || soon(c.nextActionDue, 7))) attention.push({ level: c.nextActionDue < today ? 'warn' : 'info', kind: 'client', id: c.id, title: `${c.name}: ${c.nextAction || 'follow up'}`, detail: c.nextActionDue < today ? `Overdue since ${c.nextActionDue}` : `Due ${c.nextActionDue}` });
-        if (c.contractEnd && c.status !== 'ended' && (c.contractEnd < today || soon(c.contractEnd, 60))) attention.push({ level: c.contractEnd < today ? 'warn' : 'info', kind: 'client', id: c.id, title: `${c.name}: contract ${c.contractEnd < today ? 'has ended' : 'ends soon'}`, detail: `Valid until ${c.contractEnd}` });
+        if (c.contractEnd && c.status !== 'ended' && c.contractRenews !== 'no') {
+          if (soon(c.contractEnd, 60)) attention.push({ level: 'info', kind: 'client', id: c.id, title: `${c.name}: contract carries on by itself soon`, detail: `First period ends ${c.contractEnd}. It continues unless it is cancelled.` });
+        } else if (c.contractEnd && c.status !== 'ended' && (c.contractEnd < today || soon(c.contractEnd, 60))) attention.push({ level: c.contractEnd < today ? 'warn' : 'info', kind: 'client', id: c.id, title: `${c.name}: contract ${c.contractEnd < today ? 'has ended' : 'ends soon'}`, detail: `Valid until ${c.contractEnd}` });
         if (c.status === 'active' && soon(c.renewalDate, 30)) attention.push({ level: 'info', kind: 'client', id: c.id, title: `${c.name}: renewal coming up`, detail: `Renews ${c.renewalDate}` });
       }
       const newQuotes = (await lazyCollection('quote_requests').list()).filter((q) => q.status === 'new');

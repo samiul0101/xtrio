@@ -27,7 +27,7 @@
 .mon-card dd { margin: 0; font-weight: 600; color: var(--ink); }
 .mon-card footer { display: flex; justify-content: space-between; gap: .8rem; align-items: center; flex-wrap: wrap; }
 .mon-card footer span { display: flex; gap: 1rem; }
-.mon-push { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; padding: 0 1.25rem 1rem; }
+.mon-push { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; padding: .4rem 1.25rem 1rem; }
 .mon-devices { list-style: none; margin: 0; padding: 0 1.25rem .8rem; }
 .mon-devices li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid #F1F5F9; color: var(--ink); }
 .mon-devices small { display: block; color: var(--muted); }
