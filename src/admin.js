@@ -1,6 +1,8 @@
 import '@fontsource-variable/inter';
 import './style.css';
 import './admin.css';
+import { linkThisPhone } from './alarm-phone.js';
+import { createMonitor } from './monitor.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -57,6 +59,7 @@ const ACTIVITY = {
   'agreement.withdrawn': 'Agreement withdrawn', 'agreement.deleted': 'Agreement deleted', 'agreement.defaults': 'Default agreement prices changed', 'agreement.document': 'Client uploaded a document',
   'email.test': 'Test email', 'quote.received': 'Quote request received', 'quote.updated': 'Quote request updated', 'quote.deleted': 'Quote request deleted',
   'alarm.linked': 'Alarm phone linked', 'alarm.removed': 'Alarm phone removed',
+  'categories.updated': 'Categories changed', 'monitor.connected': 'Restaurant connected to the monitor', 'monitor.disconnected': 'Restaurant disconnected from the monitor', 'monitor.settings': 'Monitor settings changed', 'monitor.device': 'Phone alerts',
   'plan.created': 'Plan added', 'plan.updated': 'Plan updated', 'plan.deleted': 'Plan deleted',
 };
 let meta = { statuses: STATUS, industries: {}, fileKinds: {} };
@@ -104,12 +107,16 @@ async function refreshCounts() {
   $('#nav-clients').textContent = clients.filter((c) => c.status !== 'ended').length || '';
   $('#nav-agreements').textContent = waiting || '';
   $('#nav-agreements').title = waiting ? `${waiting} waiting for signature` : '';
+  monitor.refreshBadge();
   api('/api/admin/quotes').then((r) => { $('#nav-quotes').textContent = r.items.filter((q) => q.status === 'new').length || ''; }).catch(() => {});
 }
+
+const monitor = createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage, waNumber });
 
 /* ---------- router ---------- */
 const routes = {
   overview: renderOverview,
+  monitor: () => monitor.render(),
   clients: (id) => (id ? renderClient(id) : renderClients()),
   quotes: renderQuotes,
   agreements: renderAgreements,
@@ -204,6 +211,7 @@ document.addEventListener('click', (e) => {
   if (!t) return;
   const act = t.dataset.act;
   if (act === 'new-client') openClientDialog(null);
+  if (act === 'categories') openCategories();
   if (act === 'new-agreement') newAgreement(t.dataset.client || null);
   if (act === 'new-plan') openPlanDialog(null);
   if (act === 'ag-defaults') openDefaults().catch((err) => toast(err.message, true));
@@ -237,10 +245,10 @@ $('#def-close').addEventListener('click', () => defDialog.close());
 
 /* ---------- clients list ---------- */
 const query = () => new URLSearchParams(location.hash.split('?')[1] || '');
-let clientFilter = { status: '', q: '', sort: 'updated' };
+let clientFilter = { status: '', q: '', sort: 'updated', category: '' };
 async function renderClients() {
   clientFilter.status = query().get('status') || clientFilter.status;
-  setPage('Clients', '', '<a class="btn btn--sm btn--ghost" href="/api/admin/export" download>Export</a><button class="btn btn--sm" data-act="new-client">+ New client</button>');
+  setPage('Clients', '', '<a class="btn btn--sm btn--ghost" href="/api/admin/export" download>Export</a><button class="btn btn--sm btn--ghost" data-act="categories">Categories</button><button class="btn btn--sm" data-act="new-client">+ New client</button>');
   await refreshCounts();
   const counts = Object.fromEntries(Object.keys(STATUS).map((k) => [k, clients.filter((c) => c.status === k).length]));
   $('#page').innerHTML = `
@@ -251,6 +259,7 @@ async function renderClients() {
       </div>
       <div class="toolbar__right">
         <input type="search" id="client-q" placeholder="Filter…" value="${esc(clientFilter.q)}" aria-label="Filter clients" />
+        <select id="client-cat" aria-label="Category"><option value="">All categories</option>${Object.entries(meta.industries).map(([k, l]) => `<option value="${esc(k)}">${esc(l)} (${clients.filter((c) => c.industry === k).length})</option>`).join('')}</select>
         <select id="client-sort" aria-label="Sort">
           <option value="updated">Recently updated</option><option value="name">Name A–Z</option>
           <option value="value">Plan value</option><option value="due">Next action due</option>
@@ -262,6 +271,8 @@ async function renderClients() {
       <tbody></tbody>
     </table></div>`;
   $('#client-sort').value = clientFilter.sort;
+  if (!Object.hasOwn(meta.industries, clientFilter.category)) clientFilter.category = '';
+  $('#client-cat').value = clientFilter.category;
   drawClientRows();
   $('#client-chips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-status]'); if (!b) return;
@@ -271,11 +282,23 @@ async function renderClients() {
     drawClientRows();
   });
   $('#client-q').addEventListener('input', (e) => { clientFilter.q = e.target.value; drawClientRows(); });
+  $('#client-cat').addEventListener('change', (e) => { clientFilter.category = e.target.value; drawClientRows(); });
   $('#client-sort').addEventListener('change', (e) => { clientFilter.sort = e.target.value; drawClientRows(); });
+  await openSetupLink();
+}
+// A link that fills in a client's form: #/clients?setup=1&name=…&phone=… Nothing is saved until you press Save.
+async function openSetupLink() {
+  const p = query(); if (!p.get('setup')) return;
+  const fill = Object.fromEntries(p);
+  history.replaceState(null, '', '#/clients');
+  const norm = (s) => String(s || '').toLowerCase().trim(); const name = norm(fill.name);
+  const same = clients.filter((c) => name && norm(c.name) && (name.startsWith(norm(c.name)) || norm(c.name).startsWith(name)));
+  await openClientDialog(same.length === 1 ? await api(`/api/admin/clients/${same[0].id}`) : null, fill);
+  cForm.querySelector('.form__note').textContent = 'Filled in for you. Check it, then press Save client.';
 }
 function drawClientRows() {
   const q = clientFilter.q.trim().toLowerCase();
-  let rows = clients.filter((c) => (!clientFilter.status || c.status === clientFilter.status)
+  let rows = clients.filter((c) => (!clientFilter.status || c.status === clientFilter.status) && (!clientFilter.category || c.industry === clientFilter.category)
     && (!q || [c.name, c.legalName, c.contactName, c.email, c.phone, c.website, ...(c.tags || [])].join(' ').toLowerCase().includes(q)));
   const sorts = {
     updated: (a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)),
@@ -287,7 +310,7 @@ function drawClientRows() {
   const today = new Date().toISOString().slice(0, 10);
   $('#client-table tbody').innerHTML = rows.length ? rows.map((c) => `
     <tr data-href="#/clients/${esc(c.id)}" tabindex="0">
-      <td><div class="who"><span class="avatar">${esc(initials(c.name))}</span><span><b>${esc(c.name)}</b><small>${esc([c.contactName, c.website].filter(Boolean).join(' · '))}</small></span></div></td>
+      <td><div class="who"><span class="avatar">${esc(initials(c.name))}</span><span><b>${esc(c.name)}</b><small>${esc([meta.industries[c.industry], c.contactName].filter(Boolean).join(' · '))}</small></span></div></td>
       <td>${pill(c.status)}</td>
       <td class="hide-sm">${esc(c.planName || '—')}${c.planFee ? `<small>${gbp(c.planFee, 0)} / ${esc(c.planFeePeriod)}</small>` : ''}</td>
       <td class="hide-sm">${c.agreement ? pill(c.agreement.status, AG_STATUS[c.agreement.status]) : '<span class="muted">None</span>'}</td>
@@ -369,14 +392,14 @@ function drawClientTab() {
   if (clientTab === 'overview') {
     body.innerHTML = `<div class="grid2">
       <section class="card"><div class="card__head"><h2>Business</h2><button class="link" data-edit>Edit</button></div>
-        ${dl([['Trading name', esc(c.name)], ['Legal name', esc(c.legalName)], ['Contract with', c.type === 'individual' ? 'A person (sole trader / operator)' : 'A limited company'], ['Company number', esc(c.companyNumber)], ['Address', esc(c.address)], ['Website', esc(c.website)], ['Source', esc(c.source)], ['Tags', c.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')], ['Client since', esc(fmtDate(c.createdAt))]])}
+        ${dl([['Category', esc(meta.industries[c.industry] || '')], ['Trading name', esc(c.name)], ['Legal name', esc(c.legalName)], ['Contract with', c.type === 'individual' ? 'A person (sole trader / operator)' : 'A limited company'], ['Company number', esc(c.companyNumber)], ['Address', esc(c.address)], ['Business phone', c.businessPhone ? `<a href="tel:${esc(c.businessPhone.replace(/\s/g, ''))}">${esc(c.businessPhone)}</a>` : ''], ['Website', esc(c.website)], ['Source', esc(c.source)], ['Tags', c.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')], ['Client since', esc(fmtDate(c.createdAt))]])}
       </section>
       <div class="stack">
-        <section class="card"><div class="card__head"><h2>Main contact</h2></div>
+        <section class="card"><div class="card__head"><h2>Owner or main contact</h2></div>
           ${dl([['Name', esc(c.contactName)], ['Position', esc(c.contactRole)], ['Email', c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''], ['Mobile', esc(c.phone)]])}
         </section>
         <section class="card"><div class="card__head"><h2>Plan and fees</h2></div>
-          ${dl([['Plan', esc(c.planName)], ['Setup fee', c.setupFee ? gbp(c.setupFee, 2) : ''], ['Plan fee', c.planFee ? `${gbp(c.planFee, 2)} per ${esc(c.planFeePeriod)}` : ''], ['Order fee', esc(c.orderFee)], ['Start date', esc(fmtDate(c.startDate))], ['Renewal date', esc(fmtDate(c.renewalDate))]])}
+          ${dl([['Plan', esc(c.planName)], ['Setup fee', c.setupFee ? gbp(c.setupFee, 2) : ''], ['Plan fee', c.planFee ? `${gbp(c.planFee, 2)} per ${esc(c.planFeePeriod)}` : ''], ['Order fee', esc(c.orderFee)], ['Contract starts', esc(fmtDate(c.startDate))], ['Contract valid until', esc(fmtDate(c.contractEnd))], ['Fee renewal', esc(fmtDate(c.renewalDate))]])}
         </section>
         <section class="card ${c.nextActionDue && c.nextActionDue < today ? 'card--warn' : ''}"><div class="card__head"><h2>Next action</h2></div>
           <p class="pad">${c.nextAction ? `<b>${esc(c.nextAction)}</b>${c.nextActionDue ? `<br><span class="muted">Due ${esc(fmtDate(c.nextActionDue))}${c.nextActionDue < today ? ' (overdue)' : ''}</span>` : ''}` : '<span class="muted">None set.</span>'}</p>
@@ -442,7 +465,7 @@ const cDialog = $('#client-dialog');
 const cForm = $('#client-form');
 let cEditing = null;
 for (const b of $$('[data-close]', cDialog)) b.addEventListener('click', () => cDialog.close());
-async function openClientDialog(c) {
+async function openClientDialog(c, fill = {}) {
   if (!plans.length) await loadPlans().catch(() => {});
   cEditing = c;
   $('#client-title').textContent = c ? `Edit ${c.name}` : 'New client';
@@ -453,10 +476,11 @@ async function openClientDialog(c) {
     sel.innerHTML = Object.entries(opts).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
   }
   $('#client-plan').innerHTML = `<option value="">No plan / custom</option>${plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.price ? ` · ${esc(p.price)} ${esc(p.pricePeriod)}` : ''}</option>`).join('')}`;
-  const v = c || { status: 'lead', industry: 'restaurant', type: 'company', planFeePeriod: 'year', orderFee: '30p + 3%' };
+  const v = c || { status: 'lead', industry: Object.keys(meta.industries)[0], type: 'company', planFeePeriod: 'year', orderFee: '30p + 3%' };
   for (const el of cForm.elements) {
     if (!el.name) continue;
     el.value = el.name === 'tags' ? (v.tags || []).join(', ') : (v[el.name] ?? '');
+    if (fill[el.name] && (el.tagName !== 'SELECT' || [...el.options].some((o) => o.value === fill[el.name]))) el.value = fill[el.name];
   }
   cDialog.showModal();
   cForm.elements.name.focus();
@@ -484,6 +508,26 @@ $('#client-delete').addEventListener('click', guard(async () => {
   await api(`/api/admin/clients/${cEditing.id}`, { method: 'DELETE' });
   cDialog.close(); toast('Client deleted.'); go('#/clients');
 }));
+
+/* ---------- business categories ---------- */
+const catDialog = $('#cat-dialog');
+const catRow = (key, label) => `<li><input data-key="${esc(key)}" value="${esc(label)}" maxlength="60" aria-label="Category name" /><button type="button" class="link link--danger" data-cat-del>Remove</button></li>`;
+function openCategories() {
+  $('#cat-list').innerHTML = Object.entries(meta.industries).map(([k, l]) => catRow(k, l)).join('');
+  catDialog.querySelector('.form__note').textContent = '';
+  catDialog.showModal();
+}
+$('#cat-close').addEventListener('click', () => catDialog.close());
+$('#cat-add').addEventListener('click', () => { $('#cat-list').insertAdjacentHTML('beforeend', catRow('', '')); $('#cat-list li:last-child input').focus(); });
+$('#cat-list').addEventListener('click', (e) => { if (e.target.closest('[data-cat-del]')) e.target.closest('li').remove(); });
+$('#cat-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const items = $$('#cat-list input').map((i) => ({ key: i.dataset.key, label: i.value }));
+    meta.industries = (await api('/api/admin/categories', { method: 'PUT', body: { items } })).industries;
+    catDialog.close(); toast('Categories saved.'); route();
+  } catch (err) { const n = catDialog.querySelector('.form__note'); n.textContent = err.message; n.classList.add('is-error'); }
+});
 
 /* ---------- agreements list ---------- */
 let agFilter = '';

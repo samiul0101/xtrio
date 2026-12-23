@@ -10,26 +10,32 @@ export async function linkThisPhone(api) {
   app.link(r.token);
 }
 
-/** The "Android alarm" section. */
-export async function drawAlarmPhones(box, { api, esc, ago, guard, toast }) {
-  const list = await api('/api/admin/alarm-phones');
+/** The "Alarm on Android phones" section of the Monitor page. The page redraws often, so the section element is kept. */
+export function createAlarmPhones({ api, esc, ago, guard, toast }) {
+  const section = document.createElement('section');
+  section.id = 'alarm-phones'; section.className = 'card';
   const state = (p) => (!p.online ? '<span class="pill pill--ended">Not connected</span>'
-    : p.ready ? '<span class="pill pill--active">Ready</span>' : '<span class="pill pill--paused">Needs setting up in the app</span>');
-  box.innerHTML = `
-    <div class="card__head pad"><h2>Alarm on Android phones</h2>${app ? '<button class="btn btn--sm btn--ghost" data-alarm-setup>Alarm settings</button>' : `<a class="btn btn--sm btn--ghost" href="${APK}" download>Get the app</a>`}</div>
-    ${list.length ? `<table class="table"><tbody>${list.map((p) => `
-      <tr><td><b>${esc(p.name)}</b> ${state(p)}<small>${p.lastSeen ? `Last connected ${esc(ago(p.lastSeen))}` : 'Never connected'}${p.battery !== null ? ` · battery ${p.battery}%` : ''}</small></td>
-      <td class="num"><button class="link" data-alarm-test="${esc(p.id)}">Test alarm</button> <button class="link link--danger" data-alarm-remove="${esc(p.id)}">Remove</button></td></tr>`).join('')}</tbody></table>`
-    : '<p class="muted pad">The XTRIO Admin app for Android sounds an alarm for urgent alerts, even when the phone is locked. Install it and sign in once.</p>'}`;
-  box.onclick = guard(async (e) => {
-    if (e.target.closest('[data-alarm-setup]')) return app.setup();
-    const test = e.target.closest('[data-alarm-test]'); const gone = e.target.closest('[data-alarm-remove]');
-    if (test) {
-      await api(`/api/admin/alarm-phones/${test.dataset.alarmTest}/test`, { method: 'POST' });
+    : p.ready ? '<span class="pill pill--active">Ready</span>' : '<span class="pill pill--paused">Finish setting up in the app</span>');
+
+  async function load() {
+    const list = await api('/api/admin/alarm-phones');
+    section.innerHTML = `
+      <div class="card__head"><h2>Alarm on Android phones</h2></div>
+      <p class="pad muted small">The XTRIO Admin app for Android sounds an alarm for red alerts until you deal with them, even when the phone is locked. ${app ? '' : 'Install it, open it and sign in once.'}</p>
+      <div class="mon-push">${app ? '<button type="button" class="btn btn--sm" data-alarm-setup>Alarm settings on this phone</button>' : `<a class="btn btn--sm" href="${APK}" download>Get the Android app</a>`}</div>
+      ${list.length ? `<ul class="mon-devices">${list.map((p) => `<li><span>${esc(p.name)} ${state(p)}<small>${p.lastSeen ? `Last connected ${esc(ago(p.lastSeen))}` : 'Not connected yet'}${p.battery !== null ? ` · battery ${p.battery}%` : ''}</small></span>
+        <span><button type="button" class="link" data-alarm-test="${esc(p.id)}">Test alarm</button> &nbsp; <button type="button" class="link link--danger" data-alarm-remove="${esc(p.id)}">Remove</button></span></li>`).join('')}</ul>` : ''}`;
+  }
+  section.addEventListener('click', guard(async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.alarmSetup !== undefined) app.setup();
+    else if (b.dataset.alarmTest) {
+      await api(`/api/admin/alarm-phones/${b.dataset.alarmTest}/test`, { method: 'POST' });
       toast('Lock the phone now. The alarm sounds in about 10 seconds.');
-    } else if (gone && confirm('Stop alarms on this phone? You can link it again by signing in on the app.')) {
-      await api(`/api/admin/alarm-phones/${gone.dataset.alarmRemove}`, { method: 'DELETE' });
-      toast('Phone removed.'); await drawAlarmPhones(box, { api, esc, ago, guard, toast });
+    } else if (b.dataset.alarmRemove && confirm('Stop alarms on this phone? Sign in again in the app to turn them back on.')) {
+      await api(`/api/admin/alarm-phones/${b.dataset.alarmRemove}`, { method: 'DELETE' });
+      toast('Phone removed.'); await load();
     }
-  });
+  }));
+  return { section, refresh: () => load().catch((e) => console.warn('Alarm phones:', e.message)) };
 }

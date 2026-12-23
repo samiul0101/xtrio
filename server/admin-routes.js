@@ -4,7 +4,7 @@ import express from 'express';
 import { lazyCollection } from './collection.js';
 import { sniffType, newFileRecord, MAX_FILE_BYTES } from './agreement-files.js';
 import {
-  CLIENT_STATUSES, INDUSTRIES, CLIENT_FILE_KINDS, cleanClient, newClient, newNote,
+  CLIENT_STATUSES, INDUSTRIES, CLIENT_FILE_KINDS, cleanClient, cleanCategories, newClient, newNote,
   monthlyValue, clientFromAgreement, agreementFromClient,
 } from './clients.js';
 
@@ -15,6 +15,7 @@ const ownerOf = (clientId) => `c:${clientId}`;
 export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans, agreementsReady, filesReady }) {
   const clients = lazyCollection('clients');
   const settings = lazyCollection('admin_settings');
+  const categories = async () => (await settings.get('client-categories'))?.items || INDUSTRIES;
 
   // First run: make a client for each client already in the agreements, and link them.
   const imported = (async () => {
@@ -49,7 +50,7 @@ export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans
       id: c.id, name: c.name, legalName: c.legalName, status: c.status, industry: c.industry,
       contactName: c.contactName, email: c.email, phone: c.phone, website: c.website,
       planName: c.planName, planFee: c.planFee, planFeePeriod: c.planFeePeriod, monthly: monthlyValue(c),
-      startDate: c.startDate, renewalDate: c.renewalDate, nextAction: c.nextAction, nextActionDue: c.nextActionDue,
+      startDate: c.startDate, renewalDate: c.renewalDate, contractEnd: c.contractEnd || '', businessPhone: c.businessPhone || '', nextAction: c.nextAction, nextActionDue: c.nextActionDue,
       tags: c.tags, createdAt: c.createdAt, updatedAt: c.updatedAt, notes: c.notes.length,
       agreements: mine.length, agreement: lead ? { id: lead.id, status: lead.status, reference: lead.reference } : null,
     };
@@ -74,7 +75,20 @@ export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans
   }
 
   /* ---------- meta ---------- */
-  app.get('/api/admin/meta', requireAdmin, (_req, res) => res.json({ statuses: CLIENT_STATUSES, industries: INDUSTRIES, fileKinds: CLIENT_FILE_KINDS }));
+  app.get('/api/admin/meta', requireAdmin, async (_req, res, next) => {
+    try { res.json({ statuses: CLIENT_STATUSES, industries: await categories(), fileKinds: CLIENT_FILE_KINDS }); } catch (e) { next(e); }
+  });
+  app.put('/api/admin/categories', requireAdmin, async (req, res, next) => {
+    try {
+      const items = cleanCategories(req.body?.items); const old = await categories();
+      if (!Object.keys(items).length) return res.status(400).json({ error: 'Keep at least one category.' });
+      const used = (await clients.list()).find((c) => c.industry && Object.hasOwn(old, c.industry) && !Object.hasOwn(items, c.industry));
+      if (used) return res.status(409).json({ error: `"${old[used.industry]}" is used by ${used.name}. Change that client's category first.` });
+      await settings.put({ id: 'client-categories', items, createdAt: new Date().toISOString() });
+      await log('categories.updated', { ip: req.ip, detail: Object.values(items).join(', ') });
+      res.json({ industries: items });
+    } catch (e) { next(e); }
+  });
 
   /* ---------- overview ---------- */
   app.get('/api/admin/overview', requireAdmin, async (_req, res, next) => {
@@ -105,6 +119,7 @@ export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans
         const mine = ags.filter((a) => a.clientId === c.id);
         if (c.status === 'active' && !mine.some((a) => a.status === 'signed')) attention.push({ level: 'warn', kind: 'client', id: c.id, title: `${c.name}: active but no signed agreement`, detail: 'Create one from the client page' });
         if (c.nextActionDue && (c.nextActionDue < today || soon(c.nextActionDue, 7))) attention.push({ level: c.nextActionDue < today ? 'warn' : 'info', kind: 'client', id: c.id, title: `${c.name}: ${c.nextAction || 'follow up'}`, detail: c.nextActionDue < today ? `Overdue since ${c.nextActionDue}` : `Due ${c.nextActionDue}` });
+        if (c.contractEnd && c.status !== 'ended' && (c.contractEnd < today || soon(c.contractEnd, 60))) attention.push({ level: c.contractEnd < today ? 'warn' : 'info', kind: 'client', id: c.id, title: `${c.name}: contract ${c.contractEnd < today ? 'has ended' : 'ends soon'}`, detail: `Valid until ${c.contractEnd}` });
         if (c.status === 'active' && soon(c.renewalDate, 30)) attention.push({ level: 'info', kind: 'client', id: c.id, title: `${c.name}: renewal coming up`, detail: `Renews ${c.renewalDate}` });
       }
       const newQuotes = (await lazyCollection('quote_requests').list()).filter((q) => q.status === 'new');
@@ -148,7 +163,7 @@ export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans
   app.post('/api/admin/clients', requireAdmin, async (req, res, next) => {
     try {
       await ready();
-      const c = newClient(req.body || {});
+      const c = newClient(req.body || {}, await categories());
       await clients.put(c);
       await log('client.created', { ip: req.ip, ref: c.id, detail: c.name });
       res.status(201).json(await fullClient(c));
@@ -157,7 +172,7 @@ export function mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans
   app.get('/api/admin/clients/:id', requireAdmin, withClient(async (_req, res, c) => res.json(await fullClient(c))));
   app.put('/api/admin/clients/:id', requireAdmin, withClient(async (req, res, c) => {
     const before = c.status;
-    Object.assign(c, cleanClient({ ...c, ...(req.body || {}) }), { updatedAt: new Date().toISOString() });
+    Object.assign(c, cleanClient({ ...c, ...(req.body || {}) }, await categories()), { updatedAt: new Date().toISOString() });
     await clients.put(c);
     await log('client.updated', { ip: req.ip, ref: c.id, detail: before !== c.status ? `${c.name}: ${CLIENT_STATUSES[before]} → ${CLIENT_STATUSES[c.status]}` : c.name });
     res.json(await fullClient(c));

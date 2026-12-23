@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>XTRIO admin</title>
+  <meta name="theme-color" content="#0B1533" />
+  <meta name="apple-mobile-web-app-title" content="XTRIO" />
+  <link rel="manifest" href="/admin.webmanifest" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="icon" href="/brand/xtrio-icon-light.svg" type="image/svg+xml" />
   <script type="module" src="/src/admin.js"></script>
 </head>
@@ -30,6 +34,7 @@
       </a>
       <nav class="side__nav" id="side-nav">
         <a href="#/overview" data-nav="overview"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z"/></svg>Overview</a>
+        <a href="#/monitor" data-nav="monitor"><svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2m6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1z"/></svg>Monitor<b id="nav-monitor"></b></a>
         <a href="#/clients" data-nav="clients"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4m-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3m0 2c-2.3 0-7 1.2-7 3.5V19h7v-2.5c0-.9.4-1.9 1.4-2.7A10 10 0 0 0 8 13m8 0c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4"/></svg>Clients<b id="nav-clients"></b></a>
         <a href="#/quotes" data-nav="quotes"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 4-8 5-8-5V6l8 5 8-5z"/></svg>Quote requests<b id="nav-quotes"></b></a>
         <a href="#/agreements" data-nav="agreements"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.5 9zM8 13h8v2H8zm0 4h5v2H8z"/></svg>Agreements<b id="nav-agreements"></b></a>
@@ -77,7 +82,7 @@
       </div>
       <div class="form__row">
         <label>Legal name (company, or the person's full name)<input name="legalName" maxlength="160" /></label>
-        <label>Type of business<select name="industry" data-options="industries"></select></label>
+        <label>Category<select name="industry" data-options="industries"></select></label>
       </div>
       <div class="form__row">
         <label>Contract with
@@ -87,10 +92,13 @@
       </div>
       <label>Address<input name="address" maxlength="300" /></label>
       <div class="form__row">
+        <label>Business phone<input name="businessPhone" type="tel" maxlength="40" placeholder="Landline customers call" /></label>
         <label>Website<input name="website" maxlength="160" placeholder="example.co.uk" /></label>
+      </div>
+      <div class="form__row">
         <label>Where they came from<input name="source" maxlength="80" placeholder="Referral, walk-in, Google…" /></label>
       </div>
-      <h3>Main contact</h3>
+      <h3>Owner or main contact</h3>
       <div class="form__row">
         <label>Name<input name="contactName" maxlength="120" /></label>
         <label>Position<input name="contactRole" maxlength="80" placeholder="Owner / Director" /></label>
@@ -111,8 +119,11 @@
       </div>
       <div class="form__row ag-row3">
         <label>Order fee<input name="orderFee" maxlength="60" placeholder="30p + 3%" /></label>
-        <label>Start date<input name="startDate" type="date" /></label>
-        <label>Renewal date<input name="renewalDate" type="date" /></label>
+        <label>Contract starts<input name="startDate" type="date" /></label>
+        <label>Contract valid until<input name="contractEnd" type="date" /></label>
+      </div>
+      <div class="form__row">
+        <label>Fee renewal date<input name="renewalDate" type="date" /></label>
       </div>
       <h3>Follow-up</h3>
       <div class="form__row">
@@ -129,6 +140,17 @@
       </div>
     </form>
   </dialog>
+
+  <dialog id="cat-dialog" class="admin__dialog">
+    <form class="form" id="cat-form" novalidate>
+      <div class="ag-top"><div><h2>Business categories</h2><p class="ag-meta">Rename, remove or add. A category in use can't be removed.</p></div><button type="button" class="btn btn--sm btn--ghost" id="cat-close">Close</button></div>
+      <ul class="cat-list" id="cat-list"></ul>
+      <p class="form__note" role="status"></p>
+      <div class="admin__actions"><button type="button" class="btn btn--ghost btn--sm" id="cat-add">+ Add category</button><span></span><button type="submit" class="btn">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="mon-dialog" class="admin__dialog"></dialog>
 
   <dialog id="plan-dialog" class="admin__dialog">
     <form class="form" id="plan-form" method="dialog">
