@@ -31,7 +31,7 @@ export function createAlarmPhones({ api, esc, ago, guard, toast }) {
     if (b.dataset.alarmSetup !== undefined) app.setup();
     else if (b.dataset.alarmTest) {
       await api(`/api/admin/alarm-phones/${b.dataset.alarmTest}/test`, { method: 'POST' });
-      toast('Lock the phone now. The alarm sounds in about 10 seconds.');
+      toast('Lock the phone now: alarm in 10 seconds.');
     } else if (b.dataset.alarmRemove && confirm('Stop alarms on this phone? Sign in again in the app to turn them back on.')) {
       await api(`/api/admin/alarm-phones/${b.dataset.alarmRemove}`, { method: 'DELETE' });
       toast('Phone removed.'); await load();

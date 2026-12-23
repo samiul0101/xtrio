@@ -78,6 +78,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
       </section>
       <section id="alarm-phones"></section>
       ${d.history.length ? `<section class="card"><div class="card__head"><h2>Solved</h2></div><ul class="feed">${d.history.map((a) => `<li><span class="feed__dot"></span><span><b>${esc(a.client)}: ${esc(a.title)}</b><small>${esc(fmt(a.createdAt))} · solved ${esc(ago(a.resolvedAt))}</small></span></li>`).join('')}</ul></section>` : ''}`;
+    if (window.XtrioApp) $('#alarm-phones').previousElementSibling.remove();   // the Android app has its own alarm
     $('#alarm-phones').replaceWith(alarmPhones.section); alarmPhones.refresh();
   }
   async function load() {
