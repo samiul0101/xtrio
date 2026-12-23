@@ -63,11 +63,13 @@ Security: each sign-in gets a random 256-bit session key in an HttpOnly, SameSit
 `/admin` → **Monitor** shows every connected restaurant as green, amber or red, with open alerts and a **Call owner** button (the phone number comes from the client).
 
 - **Connect**: Monitor → Connect a restaurant → copy the key → paste it on that restaurant's `/dev` page under XTRIO monitoring. Each restaurant has its own key; only its SHA-256 hash is kept here, and "New key" replaces it.
-- **How it works**: the restaurant's website posts a small report every minute to `/api/monitor/beat` (order and booking numbers, times and counts, no customer details), and this server opens `/api/health` on each website every minute. The rules are in `server/monitor-rules.js`: orders not accepted (5 min) and bookings not confirmed (15 min, 9am to 11pm), both changeable per restaurant; website down, no till open, a till phone that can't ring or has a low battery, texts, emails, logins, card payments, website errors, paid services low.
+- **How it works**: the restaurant's website posts a small report every minute to `/api/monitor/beat` (order and booking numbers, times and counts, no customer details), and this server opens `/api/health` on each website every minute. The rules are in `server/monitor-rules.js`: orders not accepted (5 min) and bookings not confirmed (15 min, 9am to 11pm), both changeable per restaurant; website down, no till open, a till phone that can't ring or has a low battery, texts, emails, logins, card payments, website errors, paid services low, no backup for 36 hours.
+- **Certificate and domain** (`server/site-expiry.js`): for each restaurant and for xtrio.co.uk, looked up every 12 hours (certificate from the website, domain date from its registry over RDAP). Domain: amber 21 days before, red 3 days before. Certificate: amber when it should have renewed itself, red 2 days before.
+- **XTRIO itself down**: every connected restaurant's website notices that its report doesn't arrive and emails `NOTIFY_EMAIL` after 5 minutes, through the restaurant's own mailbox.
 - **Alerts**: red sounds on your phone every 2 minutes (up to 30 minutes) until Seen, plus one email. Amber is one email (or one phone alert if email isn't set up). Email uses the same `SMTP_*` settings as quote requests.
 - **Phone alerts** (`server/push.js`, `public/admin-sw.js`): turn on per device in Monitor. On iPhone add `/admin` to the Home Screen first. Keys are made once and kept in `admin_settings`.
 - Runs only once a request arrives on xtrio.co.uk, so preview copies never send alerts. For testing on your computer: `MONITOR_LIVE=1 MONITOR_ALLOW_HTTP=1`.
-- Tables: `monitor_links`, `monitor_states`, `monitor_checks`, `monitor_alerts`, `monitor_seen`, `push_devices`.
+- Tables: `monitor_links`, `monitor_states`, `monitor_checks`, `monitor_expiry`, `monitor_alerts`, `monitor_seen`, `push_devices`.
 
 ## Client agreements
 

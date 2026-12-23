@@ -45,7 +45,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
   const alertRow = (a) => `
     <li class="mon-alert is-${a.level} ${a.seen ? 'is-seen' : ''}">
       <div><small>${esc(a.client)} · ${esc(ago(a.createdAt))}</small><b>${esc(a.title)}</b><p>${esc(a.detail)}</p></div>
-      <div class="mon-alert__acts">${callBtn(a)}${waBtn(a, `Hi${a.owner ? ` ${a.owner.split(' ')[0]}` : ''}, XTRIO here about ${a.client}: ${a.title}. Please can you check?`)}
+      <div class="mon-alert__acts">${a.own ? '' : callBtn(a)}${waBtn(a, `Hi${a.owner ? ` ${a.owner.split(' ')[0]}` : ''}, XTRIO here about ${a.client}: ${a.title}. Please can you check?`)}
         ${a.seen ? '<span class="muted small">Seen</span>' : `<button type="button" class="btn btn--sm btn--ghost" data-seen="${esc(a.id)}">${a.level === 'red' ? 'Seen, stop ringing' : 'Seen'}</button>`}</div>
     </li>`;
   // The SC Till phones of a restaurant: can each one ring right now?
@@ -63,6 +63,8 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
         <div><dt>Restaurant</dt><dd>${r.open === null ? '–' : r.open ? 'Open' : 'Closed'}</dd></div>
         <div><dt>Orders waiting</dt><dd>${r.orders ?? '–'}</dd></div>
         <div><dt>Bookings waiting</dt><dd>${r.bookings ?? '–'}</dd></div>
+        ${r.backup ? `<div><dt>Last backup</dt><dd>${r.backup.hours === null ? 'None' : r.backup.hours < 1 ? 'Just now' : r.backup.hours < 48 ? `${r.backup.hours} h ago` : `${Math.floor(r.backup.hours / 24)} days ago`}</dd></div>` : ''}
+        ${r.domainTo ? `<div><dt>Domain paid until</dt><dd>${esc(new Date(r.domainTo).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</dd></div>` : ''}
       </dl>
       ${phones(r)}
       <footer><small class="muted">${r.lastReport ? `Last report ${esc(ago(new Date(r.lastReport).toISOString()))}` : 'No report yet'}</small>

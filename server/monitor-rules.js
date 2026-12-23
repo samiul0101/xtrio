@@ -6,6 +6,7 @@ const MIN = 60e3;
 export const LIMITS = { orderMin: 5, bookingMin: 15 };
 const SITE_FAILS = 3;     // website checks in a row (one a minute) before we say it is down
 const SILENT_MIN = 10;    // no report for this long while the website works
+const BACKUP_HOURS = 36; // made every night, so one night was missed
 export const FRESH_MIN = 4;      // older reports say nothing about what is waiting right now
 
 const int = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
@@ -29,6 +30,7 @@ export function cleanReport(b = {}) {
     email: part(b.email, (t) => ({ set: t.set === true, failing: t.failing === true, stuck: int(t.stuck, 1e5) })),
     login: part(b.login, (t) => ({ failed: int(t.failed, 1e5) })),
     card: part(b.card, (t) => ({ set: t.set === true, on: t.on === true, test: t.test === true, blocked: t.blocked === true, failed: int(t.failed, 1e5), refunds: int(t.refunds, 1e5) })),
+    backup: part(b.backup, (t) => ({ hours: Number.isFinite(t.hours) ? int(t.hours, 1e5) : null })),   // null = there is none at all
     errors: part(b.errors, (t) => ({ n: int(t.n, 1e5) })),
     services: list(b.services, (s) => ({ id: text(s?.id, 30).replace(/[^a-z0-9-]/gi, ''), text: text(s?.text, 200) })),
   };
@@ -92,6 +94,8 @@ export function judge({ link, state, check, now }) {
     if (r.card.on && r.card.test) add('card-test', 'amber', 'Card payments are in TEST mode', 'Real cards are not charged.');
   }
   if (need('errors', ['errors']) && r.errors.n >= 5) add('errors', 'red', 'The website is showing errors', `${r.errors.n} errors in 10 minutes.`);
+  if (need('backup', ['backup']) && (r.backup.hours === null || r.backup.hours >= BACKUP_HOURS)) add('backup', 'amber', 'The nightly backup is not working',
+    `${r.backup.hours === null ? 'There is no backup of the orders and customers' : `The last good backup was ${r.backup.hours < 72 ? `${r.backup.hours} hours` : `${Math.floor(r.backup.hours / 24)} days`} ago`}. Check the disk space in the hosting panel, or make one in the restaurant's admin under System.`);
   if (r.services === undefined) unknown.add('svc:');
   else for (const s of r.services) add(`svc:${s.id}`, 'amber', /credit|low|limit/i.test(s.id) ? 'Credit is low or used up' : 'A paid service has a problem', s.text);
   return { problems: out, unknown };
