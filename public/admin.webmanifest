@@ -1,0 +1,11 @@
+{
+  "name": "XTRIO admin",
+  "short_name": "XTRIO",
+  "id": "/admin",
+  "start_url": "/admin#/monitor",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#0B1533",
+  "theme_color": "#0B1533",
+  "icons": [{ "src": "/brand/xtrio-app-icon-512.png", "sizes": "512x512", "type": "image/png" }]
+}
