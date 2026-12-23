@@ -48,6 +48,13 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
       <div class="mon-alert__acts">${callBtn(a)}${waBtn(a, `Hi${a.owner ? ` ${a.owner.split(' ')[0]}` : ''}, XTRIO here about ${a.client}: ${a.title}. Please can you check?`)}
         ${a.seen ? '<span class="muted small">Seen</span>' : `<button type="button" class="btn btn--sm btn--ghost" data-seen="${esc(a.id)}">${a.level === 'red' ? 'Seen, stop ringing' : 'Seen'}</button>`}</div>
     </li>`;
+  // The SC Till phones of a restaurant: can each one ring right now?
+  const since = (m) => (m < 1 ? 'just now' : ago(new Date(Date.now() - m * 60e3).toISOString()));
+  const phoneState = (p) => (p.online ? (p.ok ? ['green', 'Connected, alerts allowed'] : ['amber', 'Connected, but alerts are blocked']) : ['off', p.ago === null ? 'Linked, not heard from yet' : `Not connected, last seen ${since(p.ago)}`]);
+  const phones = (r) => (r.phones === null ? '' : `<div class="mon-phones"><h4>Till phones (SC Till app)</h4>${r.phones.length ? `<ul>${r.phones.map((p) => {
+    const [color, label] = phoneState(p);
+    return `<li class="is-${color}"><span class="mon-dot"></span><span><b>${esc(p.name)}</b><small>${esc([label, p.online && p.battery !== null ? `battery ${p.battery}%` : '', p.version ? `app ${p.version}` : ''].filter(Boolean).join(' · '))}</small></span></li>`;
+  }).join('')}</ul>` : '<small class="muted">No phone has the app linked yet.</small>'}</div>`);
   const card = (r) => `
     <article class="card mon-card is-${r.level}">
       <header><span class="mon-dot"></span><div><h3><a href="#/clients/${esc(r.id)}">${esc(r.name)}</a></h3><small>${r.paused ? 'Paused' : r.lastReport ? LEVEL[r.level] : 'Waiting for its first report'}</small></div></header>
@@ -57,6 +64,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
         <div><dt>Orders waiting</dt><dd>${r.orders ?? '–'}</dd></div>
         <div><dt>Bookings waiting</dt><dd>${r.bookings ?? '–'}</dd></div>
       </dl>
+      ${phones(r)}
       <footer><small class="muted">${r.lastReport ? `Last report ${esc(ago(new Date(r.lastReport).toISOString()))}` : 'No report yet'}</small>
         <span>${tel(r.phone) ? `<a class="link" href="tel:${esc(tel(r.phone))}">Call</a>` : ''}<button type="button" class="link" data-settings="${esc(r.id)}">Settings</button></span></footer>
     </article>`;
