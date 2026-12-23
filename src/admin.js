@@ -56,6 +56,7 @@ const ACTIVITY = {
   'agreement.created': 'Agreement created', 'agreement.sent': 'Agreement signed for XTRIO and sent', 'agreement.signed': 'Agreement signed by client',
   'agreement.withdrawn': 'Agreement withdrawn', 'agreement.deleted': 'Agreement deleted', 'agreement.defaults': 'Default agreement prices changed', 'agreement.document': 'Client uploaded a document',
   'email.test': 'Test email', 'quote.received': 'Quote request received', 'quote.updated': 'Quote request updated', 'quote.deleted': 'Quote request deleted',
+  'alarm.linked': 'Alarm phone linked', 'alarm.removed': 'Alarm phone removed',
   'plan.created': 'Plan added', 'plan.updated': 'Plan updated', 'plan.deleted': 'Plan deleted',
 };
 let meta = { statuses: STATUS, industries: {}, fileKinds: {} };
@@ -880,6 +881,7 @@ async function start() {
   $('#app').hidden = false;
   // Old links from the tabbed admin
   if (location.hash === '#agreements') history.replaceState(null, '', '#/agreements');
+  linkThisPhone(api).catch((e) => toast(e.message, true));
   await route();
 }
 start().catch((err) => showLogin(err.message));
