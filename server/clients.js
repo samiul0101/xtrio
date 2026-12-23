@@ -61,6 +61,7 @@ export function cleanClient(input = {}, categories = INDUSTRIES) {
     startDate: date(input.startDate),
     renewalDate: date(input.renewalDate),
     contractEnd: date(input.contractEnd),
+    contractRenews: input.contractRenews === 'no' ? 'no' : 'yes',   // yes = carries on after the end date until someone cancels
     nextAction: str(input.nextAction, 200),
     nextActionDue: date(input.nextActionDue),
     tags: [...new Set(tags.map((t) => str(t, 30).toLowerCase()).filter(Boolean))].slice(0, 12),

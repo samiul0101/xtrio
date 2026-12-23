@@ -397,7 +397,7 @@ function drawClientTab() {
           ${dl([['Name', esc(c.contactName)], ['Position', esc(c.contactRole)], ['Email', c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''], ['Mobile', esc(c.phone)]])}
         </section>
         <section class="card"><div class="card__head"><h2>Plan and fees</h2></div>
-          ${dl([['Plan', esc(c.planName)], ['Setup fee', c.setupFee ? gbp(c.setupFee, 2) : ''], ['Plan fee', c.planFee ? `${gbp(c.planFee, 2)} per ${esc(c.planFeePeriod)}` : ''], ['Order fee', esc(c.orderFee)], ['Contract starts', esc(fmtDate(c.startDate))], ['Contract valid until', esc(fmtDate(c.contractEnd))], ['Fee renewal', esc(fmtDate(c.renewalDate))]])}
+          ${dl([['Plan', esc(c.planName)], ['Setup fee', c.setupFee ? gbp(c.setupFee, 2) : ''], ['Plan fee', c.planFee ? `${gbp(c.planFee, 2)} per ${esc(c.planFeePeriod)}` : ''], ['Order fee', esc(c.orderFee)], ['Contract starts', esc(fmtDate(c.startDate))], ['Contract valid until', c.contractEnd ? `${esc(fmtDate(c.contractEnd))}${c.contractRenews === 'no' ? '' : '<small class="muted">, then continues until cancelled</small>'}` : ''], ['Fee renewal', esc(fmtDate(c.renewalDate))]])}
         </section>
         <section class="card ${c.nextActionDue && c.nextActionDue < today ? 'card--warn' : ''}"><div class="card__head"><h2>Next action</h2></div>
           <p class="pad">${c.nextAction ? `<b>${esc(c.nextAction)}</b>${c.nextActionDue ? `<br><span class="muted">Due ${esc(fmtDate(c.nextActionDue))}${c.nextActionDue < today ? ' (overdue)' : ''}</span>` : ''}` : '<span class="muted">None set.</span>'}</p>
@@ -478,6 +478,7 @@ async function openClientDialog(c, fill = {}) {
   for (const el of cForm.elements) {
     if (!el.name) continue;
     el.value = el.name === 'tags' ? (v.tags || []).join(', ') : (v[el.name] ?? '');
+    if (el.name === 'contractRenews' && !el.value) el.value = 'yes';
     if (fill[el.name] && (el.tagName !== 'SELECT' || [...el.options].some((o) => o.value === fill[el.name]))) el.value = fill[el.name];
   }
   cDialog.showModal();
