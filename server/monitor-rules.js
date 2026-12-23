@@ -21,6 +21,10 @@ export function cleanReport(b = {}) {
     orders: list(b.orders, (o) => ({ id: int(o?.id, 1e12), mode: MODES[o?.mode] || '' })),
     bookings: list(b.bookings, (o) => ({ id: int(o?.id, 1e12), mins: int(o?.mins, 1e6) })),
     till: part(b.till, (t) => ({ taking: t.taking === true, off: int(t.off, 1e6) })),
+    phones: list(b.phones, (p) => ({
+      id: text(p?.id, 12).replace(/[^a-f0-9]/g, ''), name: text(p?.name, 60) || 'Android phone', online: p?.online === true, ok: p?.ok !== false,
+      battery: Number.isFinite(p?.battery) && p.battery >= 0 ? int(p.battery, 100) : null, version: text(p?.version, 20), ago: Number.isFinite(p?.ago) ? int(p.ago, 1e7) : null,
+    })),
     texts: part(b.texts, (t) => ({ set: t.set === true, ready: t.ready === true, failed: int(t.failed, 1e5), battery: Number.isFinite(t.battery) ? int(t.battery, 100) : null })),
     email: part(b.email, (t) => ({ set: t.set === true, failing: t.failing === true, stuck: int(t.stuck, 1e5) })),
     login: part(b.login, (t) => ({ failed: int(t.failed, 1e5) })),
@@ -64,6 +68,13 @@ export function judge({ link, state, check, now }) {
       late.slice(0, 6).map((b) => `#${b.id}, waiting ${mins(b.mins)}`).join(' · '), late.map((b) => b.id));
   }
   if (need('till', ['till']) && r.till.taking && r.till.off >= 10) add('till', 'red', 'No till or till phone is open', `Open for orders, but nothing rings at the restaurant. Off for ${mins(r.till.off)}.`);
+  // A till phone that is on but can't do its job. One that is switched off is only shown: the red till alert covers "nothing rings".
+  // Older restaurant websites don't send phones at all, so nothing is known about them.
+  if (r.phones === undefined) unknown.add('phone:');
+  else if (r.till?.taking) for (const p of r.phones.filter((x) => x.online)) {
+    if (!p.ok) add(`phone:${p.id}`, 'amber', 'A till phone can\'t ring', `${p.name}: notifications are blocked. Open SC Till on it and follow the setup.`);
+    else if (p.battery !== null && p.battery <= 15) add(`phone:${p.id}`, 'amber', 'Till phone battery is low', `${p.name}: ${p.battery}%. Ask them to plug it in.`);
+  }
   if (need('texts', ['texts', 'texts-failed', 'battery']) && r.texts.set) {
     if (!r.texts.ready) add('texts', r.open ? 'red' : 'amber', 'Texts are not working', 'The text phone is offline and there is no backup. Customers get no login codes.');
     if (r.texts.failed) add('texts-failed', 'amber', `${plural(r.texts.failed, 'text')} failed`, 'In the last 30 minutes.');
@@ -85,7 +96,7 @@ export function judge({ link, state, check, now }) {
   else for (const s of r.services) add(`svc:${s.id}`, 'amber', /credit|low|limit/i.test(s.id) ? 'Credit is low or used up' : 'A paid service has a problem', s.text);
   return { problems: out, unknown };
 }
-export const isUnknown = (unknown, key) => (unknown === 'all' ? key !== 'site' && key !== 'silent' : unknown.has(key) || (key.startsWith('svc:') && unknown.has('svc:')));
+export const isUnknown = (unknown, key) => (unknown === 'all' ? key !== 'site' && key !== 'silent' : unknown.has(key) || ['svc:', 'phone:'].some((p) => key.startsWith(p) && unknown.has(p)));
 
 /** The colour of a restaurant on the Monitor page. */
 export function levelOf({ state, alerts, paused }) {

@@ -34,3 +34,13 @@
 .mon-key { font-family: ui-monospace, monospace; font-size: .9rem; }
 .mon-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: .4rem; }
 #mon-dialog form.form { padding: 0; }
+.mon-phones { border-top: 1px solid var(--line); padding-top: .7rem; }
+.mon-phones h4 { margin: 0 0 .4rem; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.mon-phones ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.mon-phones li { display: flex; gap: .7rem; align-items: baseline; }
+.mon-phones .mon-dot { width: 10px; height: 10px; background: #94A3B8; }
+.mon-phones .is-green .mon-dot { background: #16A34A; }
+.mon-phones .is-amber .mon-dot { background: #F59E0B; }
+.mon-phones li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.mon-phones b { color: var(--ink); font-size: .92rem; }
+.mon-phones li small { display: block; color: var(--muted); }

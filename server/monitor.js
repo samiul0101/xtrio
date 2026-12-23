@@ -202,7 +202,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
           const state = S[l.id]; const c = C[l.id]; const fresh = state && now - state.at < FRESH_MIN * MIN; const r = fresh ? state.report : null;
           return {
             id: l.id, name: c.name, owner: c.contactName, phone: c.phone, url: l.url, paused: Boolean(l.paused), limits: { ...LIMITS, ...(l.limits || {}) },
-            lastReport: state?.at || null, siteOk: K[l.id] ? K[l.id].fails === 0 : null, open: r?.open ?? null, orders: r?.orders?.length ?? null, bookings: r?.bookings?.length ?? null,
+            lastReport: state?.at || null, siteOk: K[l.id] ? K[l.id].fails === 0 : null, open: r?.open ?? null, orders: r?.orders?.length ?? null, bookings: r?.bookings?.length ?? null, phones: r?.phones ?? null,
             level: levelOf({ state, alerts: open.filter((a) => a.clientId === l.id), paused: l.paused }),
           };
         }).sort((a, b) => rank[a.level] - rank[b.level] || a.name.localeCompare(b.name)),
