@@ -37,6 +37,8 @@ Environment variables:
 | `DB_HOST` | Alternative to `DATABASE_URL`: `127.0.0.1` |
 | `DB_PORT` | `3306` |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | From the MySQL database you create in hPanel |
+| `BACKUP_KEY` | Optional: long random text that locks the nightly backups. Without it a key file is made in the backup folder. Changing it makes older backups unreadable. |
+| `BACKUP_DIR` | Optional: another folder for the nightly backups. |
 
 Without the `DB_*` variables, plans are saved to `data/plans.json` on the server, which a redeploy can wipe. Create a MySQL database in hPanel and add the variables so plan changes are kept. The `plans` table is created and filled with the starting plans automatically on first run.
 
@@ -54,7 +56,7 @@ Go to `https://xtrio.co.uk/admin`, log in with `ADMIN_PASSWORD`, and click a pla
 - **Clients**: every business you work for, with status (lead, onboarding, active, paused, ended), business and contact details, category (Clients → Categories to add, rename or remove), contract start and end dates, plan and fees, next action and due date, tags, notes, private documents, and linked agreements. "+ Agreement" on a client page starts an agreement filled in from the client. When a client signs, their status moves to Active. On first start, a client is created for each client already in the agreements.
 - **Agreements**, **Plans & pricing**: as below.
 - **Activity log**: sign-ins (and failed ones), client, agreement and plan changes.
-- **Security & backup**: signed-in devices (sign any of them out), failed sign-ins, and a JSON backup download.
+- **Security & backup**: signed-in devices (sign any of them out), failed sign-ins, and backups. Every night `server/backup.js` saves a locked copy of the database (not uploaded documents) in `~/xtrio-backups`, newest 14 kept; make one or download one here. Missing for 36 hours = an amber alert in Monitor. Put back on the server with `node scripts/restore-backup.js <file>`.
 
 Security: each sign-in gets a random 256-bit session key in an HttpOnly, SameSite=Strict cookie (Secure on HTTPS). Only its SHA-256 hash is stored (`admin_sessions` table). Sessions end after 2 hours idle or 12 hours. 5 wrong passwords from one IP lock sign-in for 15 minutes (doubling each time), with a limit of 30 failures overall per 15 minutes. Every admin change needs the `X-XTRIO-Admin` header, which other sites can't send. Code: `server/auth.js`, `server/admin-routes.js`, `server/clients.js`, `server/collection.js` (tables `clients`, `admin_sessions`, `admin_activity`, `admin_settings`, created automatically).
 

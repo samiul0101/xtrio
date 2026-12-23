@@ -8,8 +8,9 @@ import { EventEmitter } from 'node:events';
 import { lazyCollection, newId } from './collection.js';
 import { sendMail, emailStatus, NOTIFY_TO } from './mailer.js';
 import { pushAll, pushInfo, mountPushRoutes } from './push.js';
+import { startBackups, backupHours } from './backup.js';
 import { lookExpiry, expiryProblems } from './site-expiry.js';
-import { LIMITS, FRESH_MIN, cleanReport, judge, isUnknown, levelOf } from './monitor-rules.js';
+import { LIMITS, FRESH_MIN, BACKUP_HOURS, cleanReport, judge, isUnknown, levelOf } from './monitor-rules.js';
 
 const MIN = 60e3;
 const SWEEP_MS = 20e3;
@@ -17,7 +18,7 @@ const RING_EVERY = 2 * MIN; const RING_MAX = 15;   // a red alert rings again un
 const QUIET_AFTER = 6 * 60 * MIN;                  // an amber problem that comes and goes is not emailed again within this time
 const KEEP = 1000;
 const SITE = 'https://xtrio.co.uk';
-const OWN = { id: 'xtrio', name: 'XTRIO website', contactName: '', phone: '' };   // our own website: only its certificate and domain are checked here
+const OWN = { id: 'xtrio', name: 'XTRIO website', contactName: '', phone: '' };   // our own website: its certificate, domain and backup are checked here
 const LIVE_HOST = /^(www\.)?xtrio\.co\.uk$/i;
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const KEY_RE = /^xm_([a-f0-9]{12})\.[A-Za-z0-9_-]{43}$/;
@@ -116,8 +117,10 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
     await apply(client, [...problems, ...expiryProblems(exp, Date.now())], (key) => (EXPIRY.includes(key) ? !exp : isUnknown(unknown, key)), open, history);
   }
   async function handleOwn(open, history) {
-    const exp = await expiryOf(OWN.id, SITE);
-    await apply(OWN, expiryProblems(exp, Date.now()), () => !exp, open, history);
+    const [exp, hours] = await Promise.all([expiryOf(OWN.id, SITE), backupHours()]);
+    const problems = expiryProblems(exp, Date.now());
+    if (hours === null || hours >= BACKUP_HOURS) problems.push({ key: 'backup', level: 'amber', title: 'The nightly XTRIO backup is not working', detail: `${hours === null ? 'There is no backup yet' : 'The last one is over a day old'}. Open Security & backup and press "Make a backup now" to see why.` });
+    await apply(OWN, problems, (key) => (key === 'backup' ? hours === undefined : !exp), open, history);
   }
   const EXPIRY = ['cert', 'domain'];
   /** Open, update, ring and close alerts so they match the problems there are now. unsure(key) = can't be judged: leave it as it is. */
@@ -209,7 +212,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
   }
   // Hostinger can run a preview copy per pull request, maybe on the real database. Only the real website sends alerts.
   function startWhenLive(req, _res, next) {
-    if (!timer && (LIVE_HOST.test(String(req.get('host') || '').split(':')[0]) || process.env.MONITOR_LIVE === '1')) { timer = setInterval(sweep, SWEEP_MS); timer.unref(); sweep(); }
+    if (!timer && (LIVE_HOST.test(String(req.get('host') || '').split(':')[0]) || process.env.MONITOR_LIVE === '1')) { timer = setInterval(sweep, SWEEP_MS); timer.unref(); sweep(); startBackups(); }
     next();
   }
 

@@ -52,7 +52,7 @@ const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toas
 const STATUS = { lead: 'Lead', onboarding: 'Onboarding', active: 'Active', paused: 'Paused', ended: 'Ended' };
 const AG_STATUS = { draft: 'Draft', sent: 'Waiting for signature', signed: 'Signed', cancelled: 'Withdrawn' };
 const ACTIVITY = {
-  login: 'Signed in', 'login.failed': 'Failed sign-in', logout: 'Signed out', 'sessions.revoked': 'Sessions signed out', export: 'Backup downloaded',
+  login: 'Signed in', 'login.failed': 'Failed sign-in', logout: 'Signed out', 'sessions.revoked': 'Sessions signed out', export: 'Backup downloaded', 'backup.made': 'Backup made',
   'client.created': 'Client added', 'client.updated': 'Client updated', 'client.deleted': 'Client deleted', 'client.note': 'Note added',
   'client.document': 'Document uploaded', 'client.document.deleted': 'Document deleted',
   'agreement.created': 'Agreement created', 'agreement.sent': 'Agreement signed for XTRIO and sent', 'agreement.signed': 'Agreement signed by client',
@@ -723,7 +723,7 @@ async function renderActivity() {
 /* ---------- security ---------- */
 async function renderSecurity() {
   setPage('Security & backup');
-  const [sessions, fails] = await Promise.all([api('/api/admin/sessions'), api('/api/admin/activity?type=login.failed&limit=10')]);
+  const [sessions, fails, saved] = await Promise.all([api('/api/admin/sessions'), api('/api/admin/activity?type=login.failed&limit=10'), api('/api/admin/backups')]);
   $('#page').innerHTML = `
     <div class="grid2">
       <section class="card card--flush">
@@ -750,11 +750,18 @@ async function renderSecurity() {
       </section>
       <section class="card">
         <div class="card__head"><h2>Backup</h2></div>
-        <p class="pad">Download everything (clients, notes, agreements with signatures, plans) as one JSON file. Uploaded ID documents aren't included. Keep the file somewhere private.</p>
+        ${saved.possible ? `<p class="pad">A locked copy of everything except uploaded documents is saved on the server every night. The newest ${saved.keep} are kept. Download one now and then, so you also have a copy if the server is lost, and keep it private.</p>
+        ${saved.backups.length ? `<ul class="feed">${saved.backups.map((b) => `<li><span class="feed__dot"></span><span><b>${esc(fmt(new Date(b.at).toISOString()))}</b><small>${b.kb} KB · <a class="link" href="/api/admin/backups/${esc(b.name)}" download>Download</a></small></span></li>`).join('')}</ul>` : '<p class="pad muted">No nightly backup yet. The first one is made a few minutes after the website starts.</p>'}
+        <p class="pad"><button type="button" class="btn btn--sm" id="backup-now">Make a backup now</button></p>` : ''}
+        <p class="pad">Or download everything as a file you can read (clients, notes, agreements with signatures, plans) as JSON. Uploaded ID documents aren't included. Keep the file somewhere private.</p>
         <p class="pad"><a class="btn btn--sm" href="/api/admin/export" download>Download backup</a></p>
         <p class="pad muted small">Storage: ${me.storage === 'mysql' ? 'MySQL database' : 'files on the server (connect a database so data survives redeploys)'}.</p>
       </section>
     </div>`;
+  $('#backup-now')?.addEventListener('click', guard(async (e) => {
+    e.target.disabled = true;
+    try { await api('/api/admin/backups', { method: 'POST' }); toast('Backup saved.'); await renderSecurity(); } finally { e.target.disabled = false; }
+  }));
   $('#revoke-others')?.addEventListener('click', guard(async () => {
     const r = await api('/api/admin/sessions/revoke-others', { method: 'POST' });
     toast(`Signed out ${r.count} other session${r.count === 1 ? '' : 's'}.`); renderSecurity();
