@@ -55,6 +55,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
     const [color, label] = phoneState(p);
     return `<li class="is-${color}"><span class="mon-dot"></span><span><b>${esc(p.name)}</b><small>${esc([label, p.online && p.battery !== null ? `battery ${p.battery}%` : '', p.version ? `app ${p.version}` : ''].filter(Boolean).join(' · '))}</small></span></li>`;
   }).join('')}</ul>` : '<small class="muted">No phone has the app linked yet.</small>'}</div>`);
+  const date = (t) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'not known yet');
   const card = (r) => `
     <article class="card mon-card is-${r.level}">
       <header><span class="mon-dot"></span><div><h3><a href="#/clients/${esc(r.id)}">${esc(r.name)}</a></h3><small>${r.paused ? 'Paused' : r.lastReport ? LEVEL[r.level] : 'Waiting for its first report'}</small></div></header>
@@ -64,7 +65,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
         <div><dt>Orders waiting</dt><dd>${r.orders ?? '–'}</dd></div>
         <div><dt>Bookings waiting</dt><dd>${r.bookings ?? '–'}</dd></div>
         ${r.backup ? `<div><dt>Last backup</dt><dd>${r.backup.hours === null ? 'None' : r.backup.hours < 1 ? 'Just now' : r.backup.hours < 48 ? `${r.backup.hours} h ago` : `${Math.floor(r.backup.hours / 24)} days ago`}</dd></div>` : ''}
-        ${r.domainTo ? `<div><dt>Domain paid until</dt><dd>${esc(new Date(r.domainTo).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</dd></div>` : ''}
+        ${r.domainTo ? `<div><dt>Domain paid until</dt><dd>${esc(date(r.domainTo))}</dd></div>` : ''}
       </dl>
       ${phones(r)}
       <footer><small class="muted">${r.lastReport ? `Last report ${esc(ago(new Date(r.lastReport).toISOString()))}` : 'No report yet'}</small>
@@ -80,6 +81,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
       ${warn && d.restaurants.length ? '<section class="card card--warn" id="mon-warn"><p class="pad"><b>You will not hear about problems yet.</b> Turn on alerts on your phone below, or set up email alerts.</p></section>' : ''}
       ${d.restaurants.length ? `<section class="mon-grid">${d.restaurants.map(card).join('')}</section>`
       : '<div class="empty"><h2>No restaurant is connected yet</h2><p>Press "Connect a restaurant" to get a key, then paste it on that restaurant\'s Developer page.</p></div>'}
+      <section class="card"><div class="card__head"><h2>XTRIO website</h2></div><p class="pad muted small">Domain paid until: ${esc(date(d.own.domainTo))}. Security certificate until: ${esc(date(d.own.certTo))}, it renews itself.</p></section>
       <section class="card"><div class="card__head"><h2>Alerts on your phone</h2></div>
         <p class="pad muted small">Red alerts sound every 2 minutes, for up to 30 minutes, until you press Seen. Amber alerts come once by email${d.email ? '' : ' (email is not set up, so they come to your phone)'}. On iPhone, first add this page to your Home Screen.</p>
         <div class="mon-push">${on ? '<span class="pill pill--active">On for this device</span>' : '<button type="button" class="btn btn--sm" data-push-on>Turn on alerts on this device</button>'}

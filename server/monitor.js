@@ -235,6 +235,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
         alerts: open.map(view).sort((a, b) => rank[a.level] - rank[b.level] || b.createdAt.localeCompare(a.createdAt)),
         history: as.filter((a) => a.resolvedAt).slice(0, 30).map(view),
         canConnect: cs.filter((c) => !ls.some((l) => l.id === c.id) && c.status !== 'ended').map((c) => ({ id: c.id, name: c.name, website: c.website })),
+        own: { domainTo: E[OWN.id]?.domain?.to ?? null, certTo: E[OWN.id]?.cert?.to ?? null },
         push: push_, email: emailStatus().configured, running: Boolean(timer),
       });
     } catch (e) { next(e); }
