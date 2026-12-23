@@ -10,6 +10,7 @@ import { createAuth } from './server/auth.js';
 import { lazyCollection } from './server/collection.js';
 import { mountAdminRoutes } from './server/admin-routes.js';
 import { mountQuoteRoutes } from './server/quotes.js';
+import { mountMonitorRoutes } from './server/monitor.js';
 import { createAgreementStore, newAgreement } from './server/agreements.js';
 import { createFileStore, newFileRecord, sniffType, FILE_KINDS, MAX_FILE_BYTES, MAX_FILES_PER_AGREEMENT } from './server/agreement-files.js';
 import { renderAgreement, cleanAgreement, missingFields, missingClientFields, CLIENT_FIELDS, AGREEMENT_VERSION, AGREEMENT_DEFAULTS, PRICE_FIELDS } from './server/agreement-template.js';
@@ -64,6 +65,10 @@ app.use((req, res, next) => {
   });
   next();
 });
+
+// Watching the restaurants starts with the first visit on the real address (never on a preview copy).
+let monitor = null;
+app.use((req, res, next) => (monitor ? monitor.startWhenLive(req, res, next) : next()));
 
 /* ---------- admin auth ---------- */
 const activity = lazyCollection('admin_activity');
@@ -130,6 +135,7 @@ app.delete('/api/admin/plans/:id', requireAdmin, async (req, res, next) => {
 /* ---------- clients, overview, activity, security ---------- */
 const admin = mountAdminRoutes(app, { requireAdmin, auth, log, activity, plans: store, agreementsReady, filesReady });
 mountQuoteRoutes(app, { requireAdmin, log });
+monitor = mountMonitorRoutes(app, { requireAdmin, log });
 
 /* ---------- client agreements ---------- */
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');

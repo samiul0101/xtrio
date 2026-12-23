@@ -51,12 +51,23 @@ Go to `https://xtrio.co.uk/admin`, log in with `ADMIN_PASSWORD`, and click a pla
 `/admin` is a dashboard with a sidebar:
 
 - **Overview**: active clients, recurring revenue from plan fees, agreements waiting for signature, pipeline, a "needs attention" list (unsigned or unsent agreements, overdue follow-ups, renewals, active clients without a signed agreement), clients by stage, agreements signed per month and recent activity.
-- **Clients**: every business you work for, with status (lead, onboarding, active, paused, ended), business and contact details, plan and fees, next action and due date, tags, notes, private documents, and linked agreements. "+ Agreement" on a client page starts an agreement filled in from the client. When a client signs, their status moves to Active. On first start, a client is created for each client already in the agreements.
+- **Clients**: every business you work for, with status (lead, onboarding, active, paused, ended), business and contact details, category (Clients → Categories to add, rename or remove), contract start and end dates, plan and fees, next action and due date, tags, notes, private documents, and linked agreements. "+ Agreement" on a client page starts an agreement filled in from the client. When a client signs, their status moves to Active. On first start, a client is created for each client already in the agreements.
 - **Agreements**, **Plans & pricing**: as below.
 - **Activity log**: sign-ins (and failed ones), client, agreement and plan changes.
 - **Security & backup**: signed-in devices (sign any of them out), failed sign-ins, and a JSON backup download.
 
 Security: each sign-in gets a random 256-bit session key in an HttpOnly, SameSite=Strict cookie (Secure on HTTPS). Only its SHA-256 hash is stored (`admin_sessions` table). Sessions end after 2 hours idle or 12 hours. 5 wrong passwords from one IP lock sign-in for 15 minutes (doubling each time), with a limit of 30 failures overall per 15 minutes. Every admin change needs the `X-XTRIO-Admin` header, which other sites can't send. Code: `server/auth.js`, `server/admin-routes.js`, `server/clients.js`, `server/collection.js` (tables `clients`, `admin_sessions`, `admin_activity`, `admin_settings`, created automatically).
+
+## Monitor
+
+`/admin` → **Monitor** shows every connected restaurant as green, amber or red, with open alerts and a **Call owner** button (the phone number comes from the client).
+
+- **Connect**: Monitor → Connect a restaurant → copy the key → paste it on that restaurant's `/dev` page under XTRIO monitoring. Each restaurant has its own key; only its SHA-256 hash is kept here, and "New key" replaces it.
+- **How it works**: the restaurant's website posts a small report every minute to `/api/monitor/beat` (order and booking numbers, times and counts, no customer details), and this server opens `/api/health` on each website every minute. The rules are in `server/monitor-rules.js`: orders not accepted (5 min) and bookings not confirmed (15 min, 9am to 11pm), both changeable per restaurant; website down, no till open, texts, emails, logins, card payments, website errors, paid services low.
+- **Alerts**: red sounds on your phone every 2 minutes (up to 30 minutes) until Seen, plus one email. Amber is one email (or one phone alert if email isn't set up). Email uses the same `SMTP_*` settings as quote requests.
+- **Phone alerts** (`server/push.js`, `public/admin-sw.js`): turn on per device in Monitor. On iPhone add `/admin` to the Home Screen first. Keys are made once and kept in `admin_settings`.
+- Runs only once a request arrives on xtrio.co.uk, so preview copies never send alerts. For testing on your computer: `MONITOR_LIVE=1 MONITOR_ALLOW_HTTP=1`.
+- Tables: `monitor_links`, `monitor_states`, `monitor_checks`, `monitor_alerts`, `monitor_seen`, `push_devices`.
 
 ## Client agreements
 

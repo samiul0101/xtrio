@@ -306,3 +306,9 @@ a.stat:hover { border-color: var(--blue-500); box-shadow: var(--shadow); }
 .mailbar small { color: var(--muted); }
 .mailbar__dot { width: 10px; height: 10px; border-radius: 50%; background: #CBD5E1; box-shadow: 0 0 0 4px #F1F5F9; flex: none; }
 .mailbar.is-on .mailbar__dot { background: #22C55E; box-shadow: 0 0 0 4px rgba(34, 197, 94, .2); }
+
+/* Business categories */
+.cat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.cat-list li { display: flex; gap: .8rem; align-items: center; }
+.cat-list input { flex: 1; min-width: 0; font: inherit; padding: .6rem .8rem; border: 1px solid #CBD5E1; border-radius: 10px; }
+@media (max-width: 600px) { .toolbar__right { width: 100%; flex-wrap: wrap; } .toolbar__right > * { flex: 1 1 140px; min-width: 0; } }

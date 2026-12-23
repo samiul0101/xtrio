@@ -10,7 +10,9 @@ export const CLIENT_STATUSES = {
   paused: 'Paused',
   ended: 'Ended',
 };
+/** Business categories a new installation starts with. The admin can add, rename and delete them (Clients → Categories). */
 export const INDUSTRIES = {
+  'indian-takeaway': 'Indian restaurant and takeaway',
   restaurant: 'Restaurant / takeaway',
   retail: 'Shop / retail',
   services: 'Services',
@@ -33,19 +35,20 @@ const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '
 const pick = (v, obj, dflt) => (Object.hasOwn(obj, v) ? v : dflt);
 
 /** Only the fields the admin form can set. Notes are handled separately. */
-export function cleanClient(input = {}) {
+export function cleanClient(input = {}, categories = INDUSTRIES) {
   const tags = Array.isArray(input.tags) ? input.tags : String(input.tags ?? '').split(',');
   return {
     name: str(input.name, 120) || 'Untitled client',
     legalName: str(input.legalName, 160),
     type: input.type === 'individual' ? 'individual' : 'company',
     companyNumber: str(input.companyNumber, 20),
-    industry: pick(input.industry, INDUSTRIES, 'restaurant'),
+    industry: pick(input.industry, categories, ['restaurant', 'other'].find((k) => Object.hasOwn(categories, k)) || Object.keys(categories)[0]),
     status: pick(input.status, CLIENT_STATUSES, 'lead'),
     contactName: str(input.contactName, 120),
     contactRole: str(input.contactRole, 80),
     email: str(input.email, 160),
     phone: str(input.phone, 40),
+    businessPhone: str(input.businessPhone, 40),
     address: str(input.address, 300),
     website: str(input.website, 160),
     source: str(input.source, 80),
@@ -57,15 +60,29 @@ export function cleanClient(input = {}) {
     orderFee: str(input.orderFee, 60),
     startDate: date(input.startDate),
     renewalDate: date(input.renewalDate),
+    contractEnd: date(input.contractEnd),
     nextAction: str(input.nextAction, 200),
     nextActionDue: date(input.nextActionDue),
     tags: [...new Set(tags.map((t) => str(t, 30).toLowerCase()).filter(Boolean))].slice(0, 12),
   };
 }
 
-export function newClient(input = {}) {
+export function newClient(input = {}, categories = INDUSTRIES) {
   const now = new Date().toISOString();
-  return { id: newId(), ...cleanClient(input), notes: [], createdAt: now, updatedAt: now };
+  return { id: newId(), ...cleanClient(input, categories), notes: [], createdAt: now, updatedAt: now };
+}
+
+/** The category list from the admin: { key: label }. Existing keys are kept, so clients stay in their category after a rename. */
+export function cleanCategories(input) {
+  const out = {};
+  for (const c of (Array.isArray(input) ? input : []).slice(0, 60)) {
+    const label = str(c?.label, 60); if (!label || Object.values(out).some((l) => l.toLowerCase() === label.toLowerCase())) continue;
+    const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'category';
+    let key = /^[a-z][a-z0-9-]{0,39}$/.test(String(c?.key || '')) ? String(c.key) : `c-${slug}`;
+    while (Object.hasOwn(out, key)) key = `c-${slug}-${crypto.randomBytes(2).toString('hex')}`;
+    out[key] = label;
+  }
+  return out;
 }
 
 export function newNote(text) {
