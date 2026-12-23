@@ -50,7 +50,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
     </li>`;
   // The SC Till phones of a restaurant: can each one ring right now?
   const since = (m) => (m < 1 ? 'just now' : ago(new Date(Date.now() - m * 60e3).toISOString()));
-  const phoneState = (p) => (p.online ? (p.ok ? ['green', 'On, can ring'] : ['amber', 'On, but notifications are blocked']) : ['off', p.ago === null ? 'Linked, not heard from yet' : `Not connected, last seen ${since(p.ago)}`]);
+  const phoneState = (p) => (p.online ? (p.ok ? ['green', 'Connected, alerts allowed'] : ['amber', 'Connected, but alerts are blocked']) : ['off', p.ago === null ? 'Linked, not heard from yet' : `Not connected, last seen ${since(p.ago)}`]);
   const phones = (r) => (r.phones === null ? '' : `<div class="mon-phones"><h4>Till phones (SC Till app)</h4>${r.phones.length ? `<ul>${r.phones.map((p) => {
     const [color, label] = phoneState(p);
     return `<li class="is-${color}"><span class="mon-dot"></span><span><b>${esc(p.name)}</b><small>${esc([label, p.online && p.battery !== null ? `battery ${p.battery}%` : '', p.version ? `app ${p.version}` : ''].filter(Boolean).join(' · '))}</small></span></li>`;
