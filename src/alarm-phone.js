@@ -17,8 +17,11 @@ export function createAlarmPhones({ api, esc, ago, guard, toast }) {
   const state = (p) => (!p.online ? '<span class="pill pill--ended">Not connected</span>'
     : p.ready ? '<span class="pill pill--active">Ready</span>' : '<span class="pill pill--paused">Finish setting up in the app</span>');
 
+  let works = false;   // at least one phone would sound now
+
   async function load() {
     const list = await api('/api/admin/alarm-phones');
+    works = list.some((p) => p.online && p.ready);
     section.innerHTML = `
       <div class="card__head"><h2>Alarm on Android phones</h2></div>
       <p class="pad muted small">The XTRIO Admin app for Android sounds an alarm for red alerts until you deal with them, even when the phone is locked. ${app ? '' : 'Install it, open it and sign in once.'}</p>
@@ -37,5 +40,5 @@ export function createAlarmPhones({ api, esc, ago, guard, toast }) {
       toast('Phone removed.'); await load();
     }
   }));
-  return { section, refresh: () => load().catch((e) => console.warn('Alarm phones:', e.message)) };
+  return { section, works: () => works, refresh: () => load().catch((e) => console.warn('Alarm phones:', e.message)) };
 }

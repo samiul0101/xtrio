@@ -110,6 +110,10 @@ Use **Send test email** on the Quote requests page to check it works.
 
 Plans show "Tailored quote" and a "Get a quote" button instead of a price, so each client gets a negotiated quote. To show a plan's price, tick **Show price on website** on that plan in the admin.
 
+## Alarm on Android phones
+
+The XTRIO Admin Android app (`public/downloads/xtrio-admin.apk`) shows `/admin` and sounds an alarm for urgent Monitor alerts, also on a locked phone. Signing in inside the app links the phone (`src/alarm-phone.js`, `server/alarm-phones.js`). Linked phones, a test alarm and Remove are on the Monitor page. The app's code and signing key are in a private repository.
+
 ## To do
 
 - Starting plan prices come from the 17 Dec 2026 pricing notes; setup fee and yearly fee amounts aren't shown yet. Set them in `/admin`.

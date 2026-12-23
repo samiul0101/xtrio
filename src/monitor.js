@@ -63,11 +63,11 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
 
   async function draw() {
     const d = data; const mine = await deviceId(); const on = d.push.devices.some((x) => x.id === mine);
-    const warn = !d.email && !d.push.devices.length;
+    const warn = !d.email && !d.push.devices.length && !alarmPhones.works();
     $('#page').innerHTML = `
       ${d.alerts.length ? `<section class="card"><div class="card__head"><h2>Open alerts</h2></div><ul class="mon-alerts">${d.alerts.map(alertRow).join('')}</ul></section>`
       : d.restaurants.length ? '<section class="card mon-clear"><b>All clear</b><span class="muted">Nothing needs you right now.</span></section>' : ''}
-      ${warn && d.restaurants.length ? '<section class="card card--warn"><p class="pad"><b>You will not hear about problems yet.</b> Turn on alerts on your phone below, or set up email alerts.</p></section>' : ''}
+      ${warn && d.restaurants.length ? '<section class="card card--warn" id="mon-warn"><p class="pad"><b>You will not hear about problems yet.</b> Turn on alerts on your phone below, or set up email alerts.</p></section>' : ''}
       ${d.restaurants.length ? `<section class="mon-grid">${d.restaurants.map(card).join('')}</section>`
       : '<div class="empty"><h2>No restaurant is connected yet</h2><p>Press "Connect a restaurant" to get a key, then paste it on that restaurant\'s Developer page.</p></div>'}
       <section class="card"><div class="card__head"><h2>Alerts on your phone</h2></div>
@@ -79,7 +79,7 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
       <section id="alarm-phones"></section>
       ${d.history.length ? `<section class="card"><div class="card__head"><h2>Solved</h2></div><ul class="feed">${d.history.map((a) => `<li><span class="feed__dot"></span><span><b>${esc(a.client)}: ${esc(a.title)}</b><small>${esc(fmt(a.createdAt))} · solved ${esc(ago(a.resolvedAt))}</small></span></li>`).join('')}</ul></section>` : ''}`;
     if (window.XtrioApp) $('#alarm-phones').previousElementSibling.remove();   // the Android app has its own alarm
-    $('#alarm-phones').replaceWith(alarmPhones.section); alarmPhones.refresh();
+    $('#alarm-phones').replaceWith(alarmPhones.section); alarmPhones.refresh().then(() => { if (alarmPhones.works()) $('#mon-warn')?.remove(); });
   }
   async function load() {
     data = await api('/api/admin/monitor'); badge(data);
