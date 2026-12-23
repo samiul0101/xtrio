@@ -6,8 +6,9 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { lazyCollection, newId } from './collection.js';
-import { sendMail, emailStatus } from './mailer.js';
+import { sendMail, emailStatus, NOTIFY_TO } from './mailer.js';
 import { pushAll, pushInfo, mountPushRoutes } from './push.js';
+import { lookExpiry, expiryProblems } from './site-expiry.js';
 import { LIMITS, FRESH_MIN, cleanReport, judge, isUnknown, levelOf } from './monitor-rules.js';
 
 const MIN = 60e3;
@@ -15,6 +16,8 @@ const SWEEP_MS = 20e3;
 const RING_EVERY = 2 * MIN; const RING_MAX = 15;   // a red alert rings again until "Seen", for up to half an hour
 const QUIET_AFTER = 6 * 60 * MIN;                  // an amber problem that comes and goes is not emailed again within this time
 const KEEP = 1000;
+const SITE = 'https://xtrio.co.uk';
+const OWN = { id: 'xtrio', name: 'XTRIO website', contactName: '', phone: '' };   // our own website: only its certificate and domain are checked here
 const LIVE_HOST = /^(www\.)?xtrio\.co\.uk$/i;
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const KEY_RE = /^xm_([a-f0-9]{12})\.[A-Za-z0-9_-]{43}$/;
@@ -35,6 +38,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
   const links = lazyCollection('monitor_links');     // admin: key, website, limits
   const states = lazyCollection('monitor_states');   // the report handler
   const checks = lazyCollection('monitor_checks');   // the sweep: our own look at the website
+  const expiry = lazyCollection('monitor_expiry');   // the sweep: certificate and domain end dates
   const alerts = lazyCollection('monitor_alerts');   // the sweep
   const seen = lazyCollection('monitor_seen');       // the "Seen" button (id = alert id)
   mountPushRoutes(app, { requireAdmin, log });
@@ -60,7 +64,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
       // When did we first hear about each waiting order? Our own clock, so a wrong clock at the restaurant doesn't matter.
       const first = report.orders ? Object.fromEntries(report.orders.map((o) => [o.id, old?.seen?.[o.id] ?? now])) : old?.seen || {};
       await states.put({ id, at: now, report, seen: first, createdAt: old?.createdAt || new Date(now).toISOString() });
-      res.json({ ok: true });
+      res.json({ ok: true, tell: NOTIFY_TO() });   // who the restaurant's website emails when it can't reach us
     } catch (e) { next(e); }
   });
 
@@ -82,11 +86,21 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
     return c;
   }
 
+  // Certificate and domain dates. Looked up on the side: a slow registry must never delay an order alert.
+  const looking = new Set();
+  async function expiryOf(id, url) {
+    const x = await expiry.get(id);
+    if ((!x || x.url !== url || Date.now() >= x.nextAt) && !looking.has(id)) {
+      looking.add(id);
+      lookExpiry(id, url, x).then((n) => expiry.put(n)).catch((e) => console.error('Monitor, expiry:', e.message)).finally(() => looking.delete(id));
+    }
+    return x?.url === url ? x : null;
+  }
+
   /* ---------- alerts ---------- */
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const SITE = 'https://xtrio.co.uk';
   function email(c, a) {
-    const call = c.phone ? `Call ${c.contactName || 'the owner'}: ${c.phone}` : 'No phone number saved for this client.';
+    const call = c === OWN ? '' : c.phone ? `Call ${c.contactName || 'the owner'}: ${c.phone}` : 'No phone number saved for this client.';
     return sendMail({
       subject: `${a.level === 'red' ? '🔴' : '🟠'} ${c.name}: ${a.title}`,
       text: `${c.name}\n${a.title}\n${a.detail}\n\n${call}\n\nOpen the monitor: ${SITE}/admin#/monitor`,
@@ -97,12 +111,22 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
   const push = (c, a, solved = false) => pushAll({ tag: a.id, level: solved ? 'green' : a.level, title: solved ? `Solved: ${c.name}` : `${c.name}: ${a.title}`, body: solved ? a.title : a.detail });
 
   async function handle(link, client, open, history) {
-    const [state, check] = await Promise.all([states.get(link.id), checkSite(link)]);
-    const now = Date.now(); const { problems, unknown } = judge({ link, state, check, now });
+    const [state, check, exp] = await Promise.all([states.get(link.id), checkSite(link), expiryOf(link.id, link.url)]);
+    const { problems, unknown } = judge({ link, state, check, now: Date.now() });
+    await apply(client, [...problems, ...expiryProblems(exp, Date.now())], (key) => (EXPIRY.includes(key) ? !exp : isUnknown(unknown, key)), open, history);
+  }
+  async function handleOwn(open, history) {
+    const exp = await expiryOf(OWN.id, SITE);
+    await apply(OWN, expiryProblems(exp, Date.now()), () => !exp, open, history);
+  }
+  const EXPIRY = ['cert', 'domain'];
+  /** Open, update, ring and close alerts so they match the problems there are now. unsure(key) = can't be judged: leave it as it is. */
+  async function apply(client, problems, unsure, open, history) {
+    const now = Date.now();
     for (const p of problems) {
       let a = open.find((x) => x.key === p.key);
       const fresh = !a;
-      if (fresh) a = { id: newId(), clientId: link.id, key: p.key, rings: 0, ringAt: 0, mailed: false, createdAt: new Date(now).toISOString() };
+      if (fresh) a = { id: newId(), clientId: client.id, key: p.key, rings: 0, ringAt: 0, mailed: false, createdAt: new Date(now).toISOString() };
       const worse = !fresh && a.level === 'amber' && p.level === 'red';
       const more = !fresh && p.ids && p.ids.some((i) => !(a.ids || []).includes(i));   // another late order: ring again, also after "Seen"
       const before = JSON.stringify(a);
@@ -111,7 +135,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
       if (worse) a.mailed = false;
       const acked = isSeen(a, await seen.get(a.id));
       const ring = a.level === 'red' && !acked && a.rings < RING_MAX && now - a.ringAt >= RING_EVERY;
-      const flap = a.level === 'amber' && history.some((x) => x.clientId === link.id && x.key === p.key && x.mailed && now - Date.parse(x.resolvedAt) < QUIET_AFTER);
+      const flap = a.level === 'amber' && history.some((x) => x.clientId === client.id && x.key === p.key && x.mailed && now - Date.parse(x.resolvedAt) < QUIET_AFTER);
       const mail = !a.mailed && !flap;
       if (ring) { a.rings += 1; a.ringAt = now; }
       if (mail) a.mailed = true;
@@ -121,13 +145,13 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
       if (mail) { const sent = await email(client, a); if (!sent.sent && a.level === 'amber') await push(client, a); }   // no email set up: the phone gets it
     }
     for (const a of open) {
-      if (problems.some((p) => p.key === a.key) || isUnknown(unknown, a.key)) continue;
+      if (problems.some((p) => p.key === a.key) || unsure(a.key)) continue;
       a.resolvedAt = new Date().toISOString(); await alerts.put(a); await seen.remove(a.id); events.emit('change');
       if (a.rings) await push(client, a, true);
     }
   }
   async function forget(id) {
-    await Promise.all([links.remove(id), states.remove(id), checks.remove(id)]);
+    await Promise.all([links.remove(id), states.remove(id), checks.remove(id), expiry.remove(id)]);
     for (const a of (await alerts.list()).filter((x) => x.clientId === id && !x.resolvedAt)) { a.resolvedAt = new Date().toISOString(); await alerts.put(a); await seen.remove(a.id); }
   }
 
@@ -137,7 +161,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
   /** Every alert that still needs attention, urgent first. Safe for a locked screen: no customer details. */
   async function openAlerts() {
     const [as, cs, ls, ss] = await Promise.all([alerts.list(), clients.list(), links.list(), seen.list()]);
-    const by = (l) => Object.fromEntries(l.map((x) => [x.id, x])); const C = by(cs); const L = by(ls); const S = by(ss);
+    const by = (l) => Object.fromEntries(l.map((x) => [x.id, x])); const C = by([...cs, OWN]); const L = by([...ls, OWN]); const S = by(ss);
     return as.filter((a) => !a.resolvedAt && C[a.clientId] && L[a.clientId] && !L[a.clientId].paused).map((a) => {
       const c = C[a.clientId];
       return { id: a.id, level: a.level === 'red' ? 'urgent' : 'normal', title: a.title, text: a.detail, at: a.createdAt, acked: isSeen(a, S[a.id]),
@@ -171,14 +195,15 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
       if (!(await myTurn())) return;
       const [ls, all] = await Promise.all([links.list(), alerts.list()]);
       const open = all.filter((a) => !a.resolvedAt); const history = all.filter((a) => a.resolvedAt);
-      await Promise.all(ls.map(async (link) => {
+      const mine = (id) => open.filter((a) => a.clientId === id);
+      await Promise.all([handleOwn(mine(OWN.id), history).catch((e) => console.error('Monitor:', e.message)), ...ls.map(async (link) => {
         try {
           const client = await clients.get(link.id);
           if (!client) return await forget(link.id);
-          if (!link.paused) await handle(link, client, open.filter((a) => a.clientId === link.id), history);
+          if (!link.paused) await handle(link, client, mine(link.id), history);
         } catch (e) { console.error('Monitor:', link.id, e.message); }   // one restaurant's trouble never stops the others
         return undefined;
-      }));
+      })]);
       if (++sweeps % 180 === 0) { const old = history.slice(KEEP); const ids = new Set(old.map((a) => a.id)); if (ids.size) await alerts.removeWhere((a) => ids.has(a.id)); }
     } catch (e) { console.error('Monitor:', e.message); } finally { busy = false; }
   }
@@ -191,10 +216,10 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
   /* ---------- admin ---------- */
   app.get('/api/admin/monitor', requireAdmin, async (_req, res, next) => {
     try {
-      const [ls, cs, as, ss, st, ck, push_] = await Promise.all([links.list(), clients.list(), alerts.list(), seen.list(), states.list(), checks.list(), pushInfo()]);
-      const by = (l) => Object.fromEntries(l.map((x) => [x.id, x])); const C = by(cs); const S = by(st); const K = by(ck); const A = by(ss); const L = by(ls);
+      const [ls, cs, as, ss, st, ck, ex, push_] = await Promise.all([links.list(), clients.list(), alerts.list(), seen.list(), states.list(), checks.list(), expiry.list(), pushInfo()]);
+      const by = (l) => Object.fromEntries(l.map((x) => [x.id, x])); const C = by([...cs, OWN]); const S = by(st); const K = by(ck); const E = by(ex); const A = by(ss); const L = by(ls);
       const now = Date.now();
-      const view = (a) => { const c = C[a.clientId]; return { id: a.id, clientId: a.clientId, client: c?.name || 'Deleted client', owner: c?.contactName || '', phone: c?.phone || '', level: a.level, title: a.title, detail: a.detail, createdAt: a.createdAt, resolvedAt: a.resolvedAt || null, seen: isSeen(a, A[a.id]) }; };
+      const view = (a) => { const c = C[a.clientId]; return { id: a.id, clientId: a.clientId, own: a.clientId === OWN.id, client: c?.name || 'Deleted client', owner: c?.contactName || '', phone: c?.phone || '', level: a.level, title: a.title, detail: a.detail, createdAt: a.createdAt, resolvedAt: a.resolvedAt || null, seen: isSeen(a, A[a.id]) }; };
       const open = as.filter((a) => !a.resolvedAt && C[a.clientId] && !L[a.clientId]?.paused);
       const rank = { red: 0, amber: 1, green: 2, off: 3 };
       res.json({
@@ -203,12 +228,14 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
           return {
             id: l.id, name: c.name, owner: c.contactName, phone: c.phone, url: l.url, paused: Boolean(l.paused), limits: { ...LIMITS, ...(l.limits || {}) },
             lastReport: state?.at || null, siteOk: K[l.id] ? K[l.id].fails === 0 : null, open: r?.open ?? null, orders: r?.orders?.length ?? null, bookings: r?.bookings?.length ?? null, phones: r?.phones ?? null,
+            backup: r?.backup ?? null, domainTo: E[l.id]?.domain?.to ?? null,
             level: levelOf({ state, alerts: open.filter((a) => a.clientId === l.id), paused: l.paused }),
           };
         }).sort((a, b) => rank[a.level] - rank[b.level] || a.name.localeCompare(b.name)),
         alerts: open.map(view).sort((a, b) => rank[a.level] - rank[b.level] || b.createdAt.localeCompare(a.createdAt)),
         history: as.filter((a) => a.resolvedAt).slice(0, 30).map(view),
         canConnect: cs.filter((c) => !ls.some((l) => l.id === c.id) && c.status !== 'ended').map((c) => ({ id: c.id, name: c.name, website: c.website })),
+        own: { domainTo: E[OWN.id]?.domain?.to ?? null, certTo: E[OWN.id]?.cert?.to ?? null },
         push: push_, email: emailStatus().configured, running: Boolean(timer),
       });
     } catch (e) { next(e); }
