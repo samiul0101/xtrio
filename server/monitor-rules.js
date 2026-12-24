@@ -6,7 +6,7 @@ const MIN = 60e3;
 export const LIMITS = { orderMin: 5, bookingMin: 15 };
 const SITE_FAILS = 3;     // website checks in a row (one a minute) before we say it is down
 const SILENT_MIN = 10;    // no report for this long while the website works
-const BACKUP_HOURS = 36; // made every night, so one night was missed
+export const BACKUP_HOURS = 36; // made every night, so one night was missed
 export const FRESH_MIN = 4;      // older reports say nothing about what is waiting right now
 
 const int = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
