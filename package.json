@@ -16,8 +16,7 @@
     "node": ">=20.19"
   },
   "dependencies": {
-    "@fontsource-variable/figtree": "^6.0.0",
-    "@fontsource-variable/outfit": "^6.0.0",
+    "@fontsource-variable/manrope": "^6.0.0",
     "express": "^5.3.0",
     "mysql2": "^3.27.0",
     "nodemailer": "^10.6.7",

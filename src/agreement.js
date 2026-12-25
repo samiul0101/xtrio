@@ -1,5 +1,4 @@
-import '@fontsource-variable/outfit';
-import '@fontsource-variable/figtree';
+import '@fontsource-variable/manrope';
 import './style.css';
 import './agreement.css';
 
@@ -138,7 +137,7 @@ function setupPad() {
     const r = c.getBoundingClientRect(); const dpr = Math.min(window.devicePixelRatio || 1, 2);
     c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0B1533';
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0A1A3C';
     drawn = false;
   };
   size(); window.addEventListener('resize', () => { if (!drawn) size(); });

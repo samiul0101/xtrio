@@ -48,7 +48,7 @@ export function sendQuoteAlert(q, siteUrl = 'https://xtrio.co.uk') {
     ['Interested in', q.package], ['Budget', q.budget], ['Timeline', q.timeline], ['Website', q.website],
   ].filter(([, v]) => v);
   const text = `New quote request from the XTRIO website\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${q.message}\n\nOpen in admin: ${siteUrl}/admin#/quotes\nReply to this email to answer ${q.name} directly.`;
-  const html = `<div style="font-family:Arial,sans-serif;color:#071B4A;max-width:560px">
+  const html = `<div style="font-family:Arial,sans-serif;color:#0A1A3C;max-width:560px">
     <h2 style="margin:0 0 12px">New quote request</h2>
     <table style="border-collapse:collapse;width:100%">${rows.map(([k, v]) => `<tr><td style="padding:6px 10px 6px 0;color:#64748B;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0;font-weight:600">${esc(v)}</td></tr>`).join('')}</table>
     <p style="white-space:pre-wrap;background:#F3F7FD;border-radius:10px;padding:12px 14px">${esc(q.message)}</p>
