@@ -1,4 +1,5 @@
-import '@fontsource-variable/inter';
+import '@fontsource-variable/outfit';
+import '@fontsource-variable/figtree';
 import './style.css';
 import './agreement.css';
 

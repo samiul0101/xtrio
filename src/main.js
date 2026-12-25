@@ -1,5 +1,9 @@
-import '@fontsource-variable/inter';
+import '@fontsource-variable/outfit';
+import '@fontsource-variable/figtree';
 import './style.css';
+import { animateLogo } from './logo.js';
+
+animateLogo(document.querySelector('.nav .brand'));
 
 // Footer year
 document.getElementById('year').textContent = new Date().getFullYear();
