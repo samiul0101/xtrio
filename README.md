@@ -92,7 +92,7 @@ Have a solicitor review the template before relying on it.
 - `src/style.css`: styles; brand colours are CSS variables at the top
 - `src/main.js`: menu, scroll effects, plans loading, contact form
 - `server.js`, `server/`: Express server, auth, plans storage
-- `public/brand/`: ocean logo set (SVG)
+- `public/brand/`: Bloom logo set (SVG); the header animation is in `src/logo.js`
 
 ## Quote requests and email alerts
 
