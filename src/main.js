@@ -1,5 +1,4 @@
-import '@fontsource-variable/outfit';
-import '@fontsource-variable/figtree';
+import '@fontsource-variable/manrope';
 import './style.css';
 import { animateLogo } from './logo.js';
 

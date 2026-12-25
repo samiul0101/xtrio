@@ -105,7 +105,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
     return sendMail({
       subject: `${a.level === 'red' ? '🔴' : '🟠'} ${c.name}: ${a.title}`,
       text: `${c.name}\n${a.title}\n${a.detail}\n\n${call}\n\nOpen the monitor: ${SITE}/admin#/monitor`,
-      html: `<div style="font-family:Arial,sans-serif;color:#071B4A;max-width:560px"><p style="margin:0;color:#64748B">${esc(c.name)}</p><h2 style="margin:4px 0 8px;color:${a.level === 'red' ? '#B91C1C' : '#92400E'}">${esc(a.title)}</h2>
+      html: `<div style="font-family:Arial,sans-serif;color:#0A1A3C;max-width:560px"><p style="margin:0;color:#64748B">${esc(c.name)}</p><h2 style="margin:4px 0 8px;color:${a.level === 'red' ? '#B91C1C' : '#92400E'}">${esc(a.title)}</h2>
         <p>${esc(a.detail)}</p><p><b>${esc(call)}</b></p><p><a href="${SITE}/admin#/monitor" style="display:inline-block;background:#2563EB;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">Open the monitor</a></p></div>`,
     });
   }
