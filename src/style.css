@@ -78,7 +78,7 @@ p { margin: 0 0 1rem; }
 .ticks li::before { content: ''; width: 18px; height: 18px; flex: none; border-radius: 50%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.5 3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), var(--grad); }
 .ticks--col { flex-direction: column; margin-bottom: 1.8rem; }
 
-.hero__art svg { display: block; width: min(100%, 460px); margin-inline: auto; }
+.hero__art svg { display: block; overflow: visible; width: min(100%, 460px); margin-inline: auto; }
 .device { position: relative; width: min(360px, 100%); background: #fff; border-radius: 22px; box-shadow: 0 40px 80px -30px rgba(10, 26, 60, .45), 0 0 0 1px rgba(10, 26, 60, .06); overflow: hidden; transform: rotate(-2deg); z-index: 1; }
 .device__bar { display: flex; align-items: center; gap: 6px; padding: .7rem .9rem; background: #F1F5F9; font-size: .72rem; color: var(--muted); }
 .device__bar i { width: 9px; height: 9px; border-radius: 50%; background: #CBD5E1; }
