@@ -6,7 +6,7 @@ self.addEventListener('push', (e) => {
   const red = m.level === 'red';
   e.waitUntil(self.registration.showNotification(`${red ? '🔴 ' : m.level === 'amber' ? '🟠 ' : m.level === 'green' ? '✅ ' : ''}${m.title || 'XTRIO alert'}`, {
     body: m.body || '', tag: m.tag || 'xtrio', renotify: true, requireInteraction: red,
-    icon: '/brand/xtrio-app-icon-512.png', badge: '/favicon-32.png', ...(red ? { vibrate: [600, 200, 600, 200, 600, 200, 900] } : {}),
+    icon: '/brand/xtrio-app-icon-512.png?v=3', badge: '/favicon-32.png?v=3', ...(red ? { vibrate: [600, 200, 600, 200, 600, 200, 900] } : {}),
   }));
 });
 self.addEventListener('notificationclick', (e) => {
