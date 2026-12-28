@@ -11,6 +11,7 @@ import { lazyCollection } from './server/collection.js';
 import { mountAdminRoutes } from './server/admin-routes.js';
 import { mountQuoteRoutes } from './server/quotes.js';
 import { mountAlarmPhones } from './server/alarm-phones.js';
+import { mountMonitorApp } from './server/monitor-app.js';
 import { mountBackupRoutes } from './server/backup.js';
 import { mountMonitorRoutes } from './server/monitor.js';
 import { createAgreementStore, newAgreement } from './server/agreements.js';
@@ -140,6 +141,7 @@ mountQuoteRoutes(app, { requireAdmin, log });
 mountBackupRoutes(app, { requireAdmin, log });
 monitor = mountMonitorRoutes(app, { requireAdmin, log });
 mountAlarmPhones(app, { requireAdmin, log, monitor });
+mountMonitorApp(app, { requireAdmin, log, monitor });
 
 /* ---------- client agreements ---------- */
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -365,6 +367,7 @@ app.use(express.static(dist, {
   },
 }));
 app.get('/admin', (_req, res) => res.sendFile(path.join(dist, 'admin.html')));
+app.get('/monitor', (_req, res) => res.set('X-Robots-Tag', 'noindex').sendFile(path.join(dist, 'monitor.html')));
 app.get('/agreement/:token', (_req, res) => res.set('X-Robots-Tag', 'noindex').sendFile(path.join(dist, 'agreement.html')));
 app.use((_req, res) => res.status(404).sendFile(path.join(dist, 'index.html')));
 

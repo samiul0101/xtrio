@@ -1,6 +1,7 @@
 // Monitor page: every restaurant at a glance, open alerts with "Call owner", and alerts on this phone.
 import './monitor.css';
 import { createAlarmPhones } from './alarm-phone.js';
+import { createMonitorPeople } from './monitor-people.js';
 
 const LEVEL = { red: 'Needs you now', amber: 'Look today', green: 'All good', off: 'Not reporting' };
 const REFRESH_MS = 15e3;
@@ -8,6 +9,7 @@ const REFRESH_MS = 15e3;
 export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage, waNumber }) {
   let data = null; let timer = null; let newKey = null;
   const alarmPhones = createAlarmPhones({ api, esc, ago, guard, toast });
+  const people = createMonitorPeople({ api, esc, ago, guard, toast, dialog: () => dialog });
   const onPage = () => /^#\/monitor\b/.test(location.hash) && !$('#app').hidden;
   const tel = (p) => String(p || '').replace(/[^\d+]/g, '');
   const callBtn = (r) => (tel(r.phone) ? `<a class="btn btn--sm" href="tel:${esc(tel(r.phone))}">Call ${esc(r.owner || 'owner')}</a>` : `<a class="btn btn--sm btn--ghost" href="#/clients/${esc(r.clientId || r.id)}">Add owner's phone</a>`);
@@ -88,9 +90,11 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
           ${d.push.devices.length ? '<button type="button" class="btn btn--sm btn--ghost" data-push-test>Send a test alert</button>' : ''}</div>
         ${d.push.devices.length ? `<ul class="mon-devices">${d.push.devices.map((x) => `<li><span>${esc(x.name)}${x.id === mine ? ' (this one)' : ''}<small>Added ${esc(fmt(x.createdAt))}</small></span><button type="button" class="link link--danger" data-push-off="${esc(x.id)}">Remove</button></li>`).join('')}</ul>` : ''}
       </section>
+      <section id="monitor-people"></section>
       <section id="alarm-phones"></section>
       ${d.history.length ? `<section class="card"><div class="card__head"><h2>Solved</h2></div><ul class="feed">${d.history.map((a) => `<li><span class="feed__dot"></span><span><b>${esc(a.client)}: ${esc(a.title)}</b><small>${esc(fmt(a.createdAt))} · solved ${esc(ago(a.resolvedAt))}</small></span></li>`).join('')}</ul></section>` : ''}`;
     if (window.XtrioApp) $('#alarm-phones').previousElementSibling.remove();   // the Android app has its own alarm
+    $('#monitor-people').replaceWith(people.section); people.refresh();
     $('#alarm-phones').replaceWith(alarmPhones.section); alarmPhones.refresh().then(() => { if (alarmPhones.works()) $('#mon-warn')?.remove(); });
   }
   async function load() {
@@ -133,12 +137,14 @@ export function createMonitor({ $, $$, esc, api, ago, fmt, toast, guard, setPage
         <div class="form__row"><label>Alert me if an order is not accepted in (minutes)<input name="orderMin" type="number" min="1" max="240" required value="${r.limits.orderMin}" /></label>
           <label>Alert me if a booking is not confirmed in (minutes)<input name="bookingMin" type="number" min="1" max="240" required value="${r.limits.bookingMin}" /></label></div>
         <p class="ag-hint">Bookings count from 9am to 11pm only.</p>
+        <label>Warn me if an order is late by (minutes)<input name="lateMin" type="number" min="1" max="240" required value="${r.limits.lateMin}" /></label>
+        <p class="ag-hint">Past the time the customer was told. The alarm rings when it is 15 minutes later than this.</p>
         <label>Website<input name="url" required value="${esc(r.url)}" /></label>
         <label class="check"><input type="checkbox" name="paused" ${r.paused ? 'checked' : ''} /> Pause alerts for this restaurant</label>
         <div class="admin__actions"><button type="button" class="btn btn--danger" data-disconnect="${esc(r.id)}">Disconnect</button><button type="button" class="btn btn--ghost btn--sm" data-rekey="${esc(r.id)}">New key</button><span></span><button class="btn">Save</button></div></form>`);
     $('#mon-set').addEventListener('submit', guard(async (e) => {
       e.preventDefault(); const f = e.target;
-      await api(`/api/admin/monitor/${id}`, { method: 'PUT', body: { orderMin: f.orderMin.value, bookingMin: f.bookingMin.value, url: f.url.value, paused: f.paused.checked } });
+      await api(`/api/admin/monitor/${id}`, { method: 'PUT', body: { orderMin: f.orderMin.value, bookingMin: f.bookingMin.value, lateMin: f.lateMin.value, url: f.url.value, paused: f.paused.checked } });
       dialog.close(); toast('Saved.');
     }));
   }

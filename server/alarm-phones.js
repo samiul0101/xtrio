@@ -12,7 +12,7 @@ const CHECK_MS = 5e3; // look again this often: the change may have happened in 
 const ONLINE_MS = 70e3;
 const SEEN_MS = 30e3; // write "last seen" back at most this often
 const TEST_MS = 2 * 60e3; // a test alarm stops by itself after this
-const MAX_PHONES = 10;
+const MAX_PHONES = 25;
 
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -27,22 +27,22 @@ const testAlert = (p) => ({
 
 /** monitor: { openAlerts(), events, acknowledge(id, who) } from server/monitor.js */
 export function mountAlarmPhones(app, { requireAdmin, log, monitor }) {
-  const phones = lazyCollection('admin_alarm_phones');
+  const phones = lazyCollection('admin_alarm_phones');   // role 'monitor' = the XTRIO Monitor app (server/monitor-app.js), else XTRIO Admin
 
   async function phoneOf(req) {
     const token = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
     return /^[A-Za-z0-9_-]{43}$/.test(token) ? phones.get(sha256(token)) : null;
   }
   // The app only unlinks itself on "unlinked", never on another error.
-  const unlinked = (res) => res.status(401).json({ unlinked: true, error: 'Sign in to XTRIO Admin again.' });
+  const unlinked = (res) => res.status(401).json({ unlinked: true, error: 'Sign in again.' });
 
   async function alertsFor(phone) {
     const items = (await monitor.openAlerts()).map((a) => ({
       id: String(a.id), level: a.level === 'urgent' ? 'urgent' : 'normal', title: a.title, text: a.text, at: a.at,
       acked: Boolean(a.acked), business: a.business ? { id: a.business.id, name: a.business.name } : null,
-      call: a.call?.phone ? { name: a.call.name, phone: a.call.phone } : null, link: a.link,
+      call: a.call?.phone ? { name: a.call.name, phone: a.call.phone } : null, shop: a.shop || '', link: phone.role === 'monitor' ? '/monitor' : a.link,
     }));
-    if (phone.testAt && Date.now() >= phone.testAt && Date.now() - phone.testAt < TEST_MS) items.unshift(testAlert(phone));
+    if (phone.testAt && Date.now() >= phone.testAt && Date.now() - phone.testAt < TEST_MS) items.unshift({ ...testAlert(phone), ...(phone.role === 'monitor' ? { link: '/monitor' } : {}) });
     return items;
   }
 
@@ -99,7 +99,7 @@ export function mountAlarmPhones(app, { requireAdmin, log, monitor }) {
 
   /* ---------- the admin ---------- */
   const view = (p) => ({
-    id: p.id.slice(0, 12), name: p.name, linkedAt: p.createdAt, battery: p.battery ?? null, ready: p.ready !== false,
+    id: p.id.slice(0, 12), name: p.name, role: p.role || 'admin', screen: Boolean(p.screen), linkedAt: p.createdAt, battery: p.battery ?? null, ready: p.ready !== false,
     online: Date.now() - (p.lastSeen || 0) < ONLINE_MS, lastSeen: p.lastSeen ? new Date(p.lastSeen).toISOString() : null,
   });
   const byPrefix = async (id) => (/^[a-f0-9]{12}$/.test(id) ? (await phones.list()).find((p) => p.id.startsWith(id)) : null);

@@ -20,8 +20,8 @@ export function createAlarmPhones({ api, esc, ago, guard, toast }) {
   let works = false;   // at least one phone would sound now
 
   async function load() {
-    const list = await api('/api/admin/alarm-phones');
-    works = list.some((p) => p.online && p.ready);
+    const all = await api('/api/admin/alarm-phones'); const list = all.filter((p) => p.role === 'admin');   // XTRIO Monitor phones have their own section
+    works = all.some((p) => p.online && p.ready);
     section.innerHTML = `
       <div class="card__head"><h2>Alarm on Android phones</h2></div>
       <p class="pad muted small">The XTRIO Admin app for Android sounds an alarm for red alerts until you deal with them, even when the phone is locked. ${app ? '' : 'Install it, open it and sign in once.'}</p>

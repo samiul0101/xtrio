@@ -114,6 +114,16 @@ Use **Send test email** on the Quote requests page to check it works.
 
 Plans show "Tailored quote" and a "Get a quote" button instead of a price, so each client gets a negotiated quote. To show a plan's price, tick **Show price on website** on that plan in the admin.
 
+## XTRIO Monitor app
+
+`/monitor` is the live board for the people who watch the restaurants: orders not accepted, late or on time, open alerts with **Call restaurant**, **Call owner** and **I'm on it**, each restaurant's day, and what was solved and by whom. It works in any browser and as an Android app (`public/downloads/xtrio-monitor.apk`) that sounds an alarm on a locked phone.
+
+- **Add a person**: admin → Monitor → XTRIO Monitor app → name → a 6-digit code (15 minutes, one use). They type it in the app. They can't open the admin: their key only reads the board and marks alerts. Remove stops it at once.
+- Code: `monitor.html`, `src/monitor-app.js`, `src/monitor-app.css`, `server/monitor-app.js` (`board()` is in `server/monitor.js`). Table: `monitor_codes`; linked phones are in `admin_alarm_phones` with role `monitor`.
+- **Late orders**: amber at 10 minutes past the promised time (per restaurant, Settings), red 15 minutes after that. Red also for a kitchen ticket not printed for 2 minutes; a printer fault with nothing waiting is amber.
+- **I'm on it runs out**: after 5 minutes for an order not accepted, 10 minutes for a late order or a printer, the alarm sounds again if it is still not solved.
+- **Another restaurant**: connect it on the Monitor page. Its website must send the report described in `server/monitor-rules.js` (`cleanReport`); parts it leaves out are simply not judged.
+
 ## Alarm on Android phones
 
 The XTRIO Admin Android app (`public/downloads/xtrio-admin.apk`) shows `/admin` and sounds an alarm for urgent Monitor alerts, also on a locked phone. Signing in inside the app links the phone (`src/alarm-phone.js`, `server/alarm-phones.js`). Linked phones, a test alarm and Remove are on the Monitor page. The app's code and signing key are in a private repository.
