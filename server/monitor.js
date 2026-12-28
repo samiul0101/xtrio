@@ -200,7 +200,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
         return {
           id: l.id, name: c.name, ...people(c), paused: Boolean(l.paused), limits: { ...LIMITS, ...(l.limits || {}) }, lastReport: state?.at || null, live: Boolean(r),
           siteOk: K[l.id] ? K[l.id].fails === 0 : null, open: r?.open ?? null, today: r?.today ?? null, bookings: r?.bookings?.length ?? null,
-          till: r?.till ? !(r.till.taking && r.till.off > 0) : null, phones: r?.phones ?? null, printers: r?.printers ?? null,
+          till: r?.till ? !(r.till.taking && r.till.off > 0) : null, phones: r?.phones ?? null, printers: r?.printers ?? null, calls: r?.calls ? { today: r.calls.today, answered: r.calls.answered } : null, pausedTo: r?.flow?.pausedTo > now ? r.flow.pausedTo : 0, ordersOff: r?.flow?.off ?? false,
           orders: r ? [...(r.orders || []).map((o) => ({ id: o.id, mode: o.mode, stage: 'new', since: state.seen?.[o.id] ?? state.at })),
             ...(r.active || []).map((o) => ({ ...o, late: o.late === null ? null : o.late + age }))] : [],
           sendsActive: Boolean(r?.active),

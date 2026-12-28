@@ -41,6 +41,8 @@ main h2.h { font-size: 1.5rem; letter-spacing: -.02em; margin-bottom: 1rem; }
 .dot--green { background: #16A34A; } .dot--amber { background: #E08A00; } .dot--red { background: #DC2626; }
 
 /* Live */
+.warnbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1rem; background: var(--warn-bg); border-radius: 16px; padding: .9rem 1.1rem; margin-bottom: 1rem; }
+.warnbar p { flex: 1 1 220px; }
 .pick { display: flex; gap: .5rem; overflow-x: auto; margin: 0 -1rem 1rem; padding: 2px 1rem; scrollbar-width: none; }
 .pick button { flex: none; display: flex; align-items: center; gap: .5rem; min-height: 42px; padding: 0 1rem; border: 1px solid var(--line); border-radius: 99px; background: #fff; font-weight: 700; font-size: .92rem; cursor: pointer; }
 .pick [aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }

@@ -121,6 +121,7 @@ Plans show "Tailored quote" and a "Get a quote" button instead of a price, so ea
 - **Add a person**: admin → Monitor → XTRIO Monitor app → name → a 6-digit code (15 minutes, one use). They type it in the app. They can't open the admin: their key only reads the board and marks alerts. Remove stops it at once.
 - Code: `monitor.html`, `src/monitor-app.js`, `src/monitor-app.css`, `server/monitor-app.js` (`board()` is in `server/monitor.js`). Table: `monitor_codes`; linked phones are in `admin_alarm_phones` with role `monitor`.
 - **Late orders**: amber at 10 minutes past the promised time (per restaurant, Settings), red 15 minutes after that. Red also for a kitchen ticket not printed for 2 minutes; a printer fault with nothing waiting is amber.
+- **Calls and business**: amber for a missed call not rung back in 5 minutes or a call that was cut off (red from 3), no phone on to answer, online orders switched off while open, 3 rejected orders in an hour, and no orders for 90 minutes when there are usually 3 or more.
 - **I'm on it runs out**: after 5 minutes for an order not accepted, 10 minutes for a late order or a printer, the alarm sounds again if it is still not solved.
 - **Another restaurant**: connect it on the Monitor page. Its website must send the report described in `server/monitor-rules.js` (`cleanReport`); parts it leaves out are simply not judged.
 

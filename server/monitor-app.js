@@ -82,7 +82,10 @@ export function mountMonitorApp(app, { requireAdmin, log, monitor }) {
     try {
       const p = req.person;
       if (p.screen && Date.now() - (p.lastSeen || 0) > SEEN_MS && await phones.get(p.id)) await phones.put({ ...p, lastSeen: Date.now() });   // the app reports itself through its alarm
-      res.json({ me: p.name, ...(await monitor.board()) });
+      const now = Date.now(); const online = (x) => now - (x.lastSeen || 0) < 70e3;
+      const mine = p.id && !p.screen ? await phones.get(p.id) : null;
+      const watching = (await phones.list()).filter((x) => x.role === 'monitor').map((x) => ({ name: x.name, online: online(x), rings: !x.screen && x.ready !== false && online(x), screen: Boolean(x.screen), battery: x.screen ? null : x.battery ?? null }));
+      res.json({ me: p.name, alarm: mine ? (online(mine) ? (mine.ready !== false ? 'ok' : 'setup') : now - Date.parse(mine.createdAt) < 60e3 ? 'ok' : 'off') : null, watching, ...(await monitor.board()) });
     } catch (e) { next(e); }
   });
   app.post('/api/monitor-app/seen', requireMonitor, async (req, res, next) => {

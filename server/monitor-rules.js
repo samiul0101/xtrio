@@ -6,6 +6,8 @@ const MIN = 60e3;
 export const LIMITS = { orderMin: 5, bookingMin: 15, lateMin: 10 };
 export const LATE_RING = 15;      // this many minutes past the late limit, a late order rings instead of only showing
 const SITE_FAILS = 3;     // website checks in a row (one a minute) before we say it is down
+const CALL_BACK_MIN = 5;  // minutes to ring a missed caller back before it is an alert
+const CALLS_RED = 3;      // this many at once rings the phone
 const SILENT_MIN = 10;    // no report for this long while the website works
 export const BACKUP_HOURS = 36; // made every night, so one night was missed
 export const FRESH_MIN = 4;      // older reports say nothing about what is waiting right now
@@ -28,6 +30,13 @@ export function cleanReport(b = {}) {
       mins: int(o?.mins, 1e5), late: signed(o?.late, 1440), driver: o?.driver === true,
     })),
     today: part(b.today, (t) => ({ orders: int(t.orders, 1e5), cancelled: int(t.cancelled, 1e5), accept: Number.isFinite(t.accept) ? int(t.accept, 1e5) : null })),
+    calls: part(b.calls, (t) => ({
+      set: t.set === true, phones: Number.isFinite(t.phones) ? int(t.phones, 100) : null, backup: t.backup === true, today: int(t.today, 1e5), answered: int(t.answered, 1e5),
+      missed: list(t.missed, (c) => ({ id: int(c?.id, 1e12), mins: int(c?.mins, 1e5) })) || [], dropped: list(t.dropped, (c) => ({ id: int(c?.id, 1e12), mins: int(c?.mins, 1e5) })) || [],
+    })),
+    flow: part(b.flow, (t) => ({
+      off: t.off === true, pausedTo: int(t.pausedTo, 1e14), rejected: int(t.rejected, 1e4), recent: Number.isFinite(t.recent) ? int(t.recent, 1e5) : null, usual: Number.isFinite(t.usual) ? int(t.usual, 1e5) : null,
+    })),
     bookings: list(b.bookings, (o) => ({ id: int(o?.id, 1e12), mins: int(o?.mins, 1e6) })),
     till: part(b.till, (t) => ({ taking: t.taking === true, off: int(t.off, 1e6) })),
     phones: list(b.phones, (p) => ({
@@ -96,6 +105,19 @@ export function judge({ link, state, check, now }) {
   else if (r.till?.taking) for (const p of r.phones.filter((x) => x.online)) {
     if (!p.ok) add(`phone:${p.id}`, 'amber', 'A till phone can\'t ring', `${p.name}: notifications are blocked. Open SC Till on it and follow the setup.`);
     else if (p.battery !== null && p.battery <= 15) add(`phone:${p.id}`, 'amber', 'Till phone battery is low', `${p.name}: ${p.battery}%. Ask them to plug it in.`);
+  }
+  // Phone calls: a customer who was not answered or was cut off, and nobody rang back
+  if (need('calls', ['calls', 'dropped', 'line'])) {
+    const missed = r.calls.missed.filter((c) => c.mins >= CALL_BACK_MIN); const cut = r.calls.dropped;
+    const waited = (l) => `Longest: ${mins(Math.max(...l.map((c) => c.mins)))} ago. The numbers are on the till, under Calls.`;
+    if (missed.length) add('calls', missed.length >= CALLS_RED ? 'red' : 'amber', `${plural(missed.length, 'missed call')} not rung back`, waited(missed), missed.map((c) => c.id));
+    if (cut.length) add('dropped', cut.length >= CALLS_RED ? 'red' : 'amber', `${plural(cut.length, 'call')} cut off`, `${cut.length >= CALLS_RED ? 'The line or the Wi-Fi at the restaurant may be bad. ' : ''}${waited(cut)}`, cut.map((c) => c.id));
+    if (r.open && r.calls.set && r.calls.phones === 0 && !r.calls.backup) add('line', 'amber', 'No phone is on to answer calls', 'Callers go to voicemail. Ask them to open SC Calls on a phone.');
+  }
+  if (need('flow', ['off', 'rejected', 'quiet'])) {
+    if (r.flow.off) add('off', 'amber', 'Online orders are switched off', 'The restaurant is open, but customers can\'t order. They won\'t come back on by themselves.');
+    if (r.flow.rejected >= 3) add('rejected', 'amber', `${r.flow.rejected} orders rejected in an hour`, 'Too busy, or something is sold out? Pausing orders for a while may be better.');
+    if (r.flow.recent === 0 && r.flow.usual >= 3 && !r.flow.off && r.flow.pausedTo <= now) add('quiet', 'amber', 'No orders for 90 minutes', `Usually about ${r.flow.usual} at this time. Check that the website takes an order.`);
   }
   // A printer with tickets that did not come out: the kitchen may not know about an order. A known fault with nothing waiting yet is amber.
   // Older restaurant websites don't send printers at all.

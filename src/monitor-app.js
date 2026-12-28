@@ -83,6 +83,7 @@ const PAGES = {
     const quiet = data.restaurants.filter((r) => (!only || r.id === only) && !r.live && !r.paused);
     return `
       ${data.restaurants.length > 1 ? `<div class="pick" role="group" aria-label="Restaurant"><button type="button" data-only="" aria-pressed="${!only}">All restaurants</button>${data.restaurants.map((r) => `<button type="button" data-only="${esc(r.id)}" aria-pressed="${only === r.id}"><i class="dot dot--${r.level}"></i>${esc(r.name)}</button>`).join('')}</div>` : ''}
+      ${app && data.alarm && data.alarm !== 'ok' ? `<div class="warnbar"><p><b>The alarm can't sound on this phone.</b> ${data.alarm === 'off' ? 'It is turned off or has lost its connection.' : 'A permission is missing or the sound is off.'}</p><button type="button" class="b" data-alarm>Fix it</button></div>` : ''}
       <dl class="sums">
         <div class="${waiting ? 'is-on' : ''}"><dt>Not accepted</dt><dd>${waiting}</dd></div>
         <div class="${late ? 'is-bad' : ''}"><dt>Late</dt><dd>${late}</dd></div>
@@ -98,11 +99,12 @@ const PAGES = {
     const yes = (v, a, b) => (v === null || v === undefined ? '–' : v ? a : `<span class="no">${b}</span>`);
     return `<h2 class="h">Restaurants</h2><ul class="places">${data.restaurants.map((r) => `<li class="place">
       <h3><i class="dot dot--${r.level}"></i>${esc(r.name)}</h3>
-      <p class="place__sub">${r.paused ? 'Alerts are paused' : r.live ? (r.open ? 'Open now' : 'Closed now') : r.lastReport ? `Last report at ${esc(time(r.lastReport))}` : 'Waiting for the first report'}</p>
+      <p class="place__sub">${r.paused ? 'Alerts are paused' : r.live ? (r.open ? (r.ordersOff ? 'Open, but online orders are switched off' : r.pausedTo ? `Open, online orders paused until ${esc(time(r.pausedTo))}` : 'Open now') : 'Closed now') : r.lastReport ? `Last report at ${esc(time(r.lastReport))}` : 'Waiting for the first report'}</p>
       <dl class="facts">
         <div><dt>Orders today</dt><dd>${r.today ? r.today.orders : '–'}</dd></div>
         <div><dt>Usually accepted in</dt><dd>${r.today?.accept != null ? clock(r.today.accept * 1000) : '–'}</dd></div>
         <div><dt>Cancelled today</dt><dd>${r.today ? r.today.cancelled : '–'}</dd></div>
+        ${r.calls ? `<div><dt>Calls answered</dt><dd>${r.calls.answered} of ${r.calls.today}</dd></div>` : ''}
         <div><dt>Bookings waiting</dt><dd>${r.bookings ?? '–'}</dd></div>
         <div><dt>Website</dt><dd>${yes(r.siteOk, 'Working', 'Not answering')}</dd></div>
         ${r.printers?.length ? `<div><dt>Printer</dt><dd>${yes(!r.printers.some((p) => p.why || p.waiting), 'Working', 'Needs a look')}</dd></div>` : ''}
@@ -124,6 +126,7 @@ const PAGES = {
       ${sw('chime', 'Sound for every new order', 'A short sound while this page is open. Alarms sound either way in the app.', store.get('chime', false))}
       ${sw('awake', 'Keep the screen on', 'For a phone or tablet on a stand.', store.get('awake', false))}
       ${app ? '<li><button type="button" class="b" data-alarm>Alarm settings on this phone</button></li>' : ''}
+      ${data.watching.length ? `<li><b>Who is watching</b><ul class="phones">${data.watching.map((p) => `<li><i class="dot dot--${p.online ? (p.rings || p.screen ? 'green' : 'amber') : 'off'}"></i>${esc(p.name)}<small>${p.online ? (p.screen ? 'in a browser, no alarm' : p.rings ? 'phone can ring' : 'alarm not set up') : 'not connected'}${p.online && p.battery != null ? `, ${p.battery}%` : ''}</small></li>`).join('')}</ul></li>` : ''}
       <li class="me"><span>You are signed in as <b>${esc(data.me)}</b></span><button type="button" class="b" data-leave>Sign out on this ${app ? 'phone' : 'screen'}</button></li></ul>`;
   },
 };
