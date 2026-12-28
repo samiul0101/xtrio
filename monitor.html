@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>XTRIO Monitor</title>
+  <meta name="theme-color" content="#0A1A3C" />
+  <link rel="icon" href="/brand/xtrio-icon-light.svg?v=3" type="image/svg+xml" />
+  <script type="module" src="/src/monitor-app.js"></script>
+</head>
+<body>
+  <section class="link" id="link" hidden>
+    <form id="link-form">
+      <img src="/brand/xtrio-horizontal-light.svg?v=3" alt="XTRIO" width="170" height="40" />
+      <h1>Monitor</h1>
+      <p>Type your 6-digit code. Your XTRIO admin makes it under Monitor, Add a person.</p>
+      <label for="code">Code</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="000 000" />
+      <button class="b b--blue">Start watching</button>
+      <p class="err" id="link-err" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header class="bar">
+      <img src="/brand/xtrio-horizontal-dark.svg?v=3" alt="XTRIO" width="102" height="24" />
+      <span class="bar__name">Monitor</span>
+      <span class="bar__live" id="live" role="status"></span>
+    </header>
+    <nav class="tabs" aria-label="Pages">
+      <button type="button" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v5H5zM5 13h14v7H5z"/></svg>Live</button>
+      <button type="button" data-tab="places"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1.5-6h13L20 10M5 10v10h14V10M10 20v-6h4v6"/></svg>Restaurants</button>
+      <button type="button" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3.5 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg>History</button>
+      <button type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>Settings</button>
+    </nav>
+    <main id="page"></main>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

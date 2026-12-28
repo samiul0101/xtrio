@@ -59,7 +59,7 @@ const ACTIVITY = {
   'agreement.withdrawn': 'Agreement withdrawn', 'agreement.deleted': 'Agreement deleted', 'agreement.defaults': 'Default agreement prices changed', 'agreement.document': 'Client uploaded a document',
   'email.test': 'Test email', 'quote.received': 'Quote request received', 'quote.updated': 'Quote request updated', 'quote.deleted': 'Quote request deleted',
   'alarm.linked': 'Alarm phone linked', 'alarm.removed': 'Alarm phone removed',
-  'categories.updated': 'Categories changed', 'monitor.connected': 'Restaurant connected to the monitor', 'monitor.disconnected': 'Restaurant disconnected from the monitor', 'monitor.settings': 'Monitor settings changed', 'monitor.device': 'Phone alerts',
+  'categories.updated': 'Categories changed', 'monitor.connected': 'Restaurant connected to the monitor', 'monitor.disconnected': 'Restaurant disconnected from the monitor', 'monitor.settings': 'Monitor settings changed', 'monitor.person': 'Person signed in to XTRIO Monitor', 'monitor.device': 'Phone alerts',
   'plan.created': 'Plan added', 'plan.updated': 'Plan updated', 'plan.deleted': 'Plan deleted',
 };
 let meta = { statuses: STATUS, industries: {}, fileKinds: {} };

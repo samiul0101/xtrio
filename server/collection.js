@@ -12,10 +12,10 @@ const byNewest = (a, b) => String(b.createdAt || '').localeCompare(String(a.crea
 function fileCollection(file) {
   let cache = null;
   let writing = Promise.resolve();
-  async function load() {
-    if (cache) return cache;
-    try { cache = JSON.parse(await fs.readFile(file, 'utf8')); } catch { cache = []; }
-    return cache;
+  let loading = null;   // one read, also when several requests ask at the same moment
+  function load() {
+    loading ||= fs.readFile(file, 'utf8').then(JSON.parse).catch(() => []).then((l) => { cache = l; });
+    return loading.then(() => cache);
   }
   function save() {
     // Serialise writes so two requests can't interleave a rename.

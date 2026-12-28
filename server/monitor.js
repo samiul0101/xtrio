@@ -17,6 +17,9 @@ const SWEEP_MS = 20e3;
 const RING_EVERY = 2 * MIN; const RING_MAX = 15;   // a red alert rings again until "Seen", for up to half an hour
 const QUIET_AFTER = 6 * 60 * MIN;                  // an amber problem that comes and goes is not emailed again within this time
 const KEEP = 1000;
+// "I'm dealing with it" runs out for these if the order is still stuck: the alarm sounds again, so nothing is forgotten.
+const seenFor = (key) => (key.startsWith('printer:') ? 10 * MIN : SEEN_FOR[key] || Infinity);
+const SEEN_FOR = { orders: 5 * MIN, late: 10 * MIN };
 const SITE = 'https://xtrio.co.uk';
 const OWN = { id: 'xtrio', name: 'XTRIO website', contactName: '', phone: '' };   // our own website: its certificate, domain and backup are checked here
 const LIVE_HOST = /^(www\.)?xtrio\.co\.uk$/i;
@@ -66,6 +69,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
       const first = report.orders ? Object.fromEntries(report.orders.map((o) => [o.id, old?.seen?.[o.id] ?? now])) : old?.seen || {};
       await states.put({ id, at: now, report, seen: first, createdAt: old?.createdAt || new Date(now).toISOString() });
       res.json({ ok: true, tell: NOTIFY_TO() });   // who the restaurant's website emails when it can't reach us
+      if (timer) sweep();   // an accepted order stops the alarm at once, not at the next sweep
     } catch (e) { next(e); }
   });
 
@@ -149,7 +153,9 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
     }
     for (const a of open) {
       if (problems.some((p) => p.key === a.key) || unsure(a.key)) continue;
-      a.resolvedAt = new Date().toISOString(); await alerts.put(a); await seen.remove(a.id); events.emit('change');
+      a.resolvedAt = new Date().toISOString();
+      const s = await seen.get(a.id); if (s) { a.who = s.who; a.seenAt = s.at; }   // for the history
+      await alerts.put(a); await seen.remove(a.id); events.emit('change');
       if (a.rings) await push(client, a, true);
     }
   }
@@ -160,7 +166,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
 
   /* ---------- feed for the alarm phones ---------- */
   const events = new EventEmitter(); events.setMaxListeners(200);   // "change" = the list of open alerts changed (in this process)
-  const isSeen = (a, s) => Boolean(s && s.at >= (a.newAt || 0));
+  const isSeen = (a, s) => Boolean(s && s.at >= (a.newAt || 0) && (a.level !== 'red' || Date.now() - s.at < seenFor(a.key)));
   /** Every alert that still needs attention, urgent first. Safe for a locked screen: no customer details. */
   async function openAlerts() {
     const [as, cs, ls, ss] = await Promise.all([alerts.list(), clients.list(), links.list(), seen.list()]);
@@ -168,7 +174,7 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
     return as.filter((a) => !a.resolvedAt && C[a.clientId] && L[a.clientId] && !L[a.clientId].paused).map((a) => {
       const c = C[a.clientId];
       return { id: a.id, level: a.level === 'red' ? 'urgent' : 'normal', title: a.title, text: a.detail, at: a.createdAt, acked: isSeen(a, S[a.id]),
-        business: { id: c.id, name: c.name }, call: c.phone ? { name: c.contactName || c.name, phone: c.phone } : null, link: '/admin#/monitor' };
+        business: { id: c.id, name: c.name }, call: c.phone ? { name: c.contactName || c.name, phone: c.phone } : null, shop: c.businessPhone || '', link: '/admin#/monitor' };
     }).sort((a, b) => (a.level === b.level ? b.at.localeCompare(a.at) : a.level === 'urgent' ? -1 : 1));
   }
   /** Someone is dealing with it: every phone stops ringing. False when it is already solved. */
@@ -178,6 +184,33 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
     await seen.put({ id: a.id, at: Date.now(), who: String(who).slice(0, 80), createdAt: new Date().toISOString() });
     events.emit('change');
     return true;
+  }
+
+  /** Everything the XTRIO Monitor app shows (server/monitor-app.js): live orders, open alerts and what was solved. No customer details. */
+  async function board() {
+    const [as, cs, ls, ss, st, ck] = await Promise.all([alerts.list(), clients.list(), links.list(), seen.list(), states.list(), checks.list()]);
+    const by = (l) => Object.fromEntries(l.map((x) => [x.id, x])); const C = by([...cs, OWN]); const L = by([...ls, OWN]); const S = by(ss); const T = by(st); const K = by(ck);
+    const now = Date.now(); const open = as.filter((a) => !a.resolvedAt && C[a.clientId] && L[a.clientId] && !L[a.clientId].paused);
+    const people = (c) => ({ owner: c.contactName || '', phone: c.phone || '', shop: c.businessPhone || '' });
+    const rank = { red: 0, amber: 1, green: 2, off: 3 };
+    return {
+      now,
+      restaurants: ls.filter((l) => C[l.id]).map((l) => {
+        const c = C[l.id]; const state = T[l.id]; const r = state && !l.paused && now - state.at < FRESH_MIN * MIN ? state.report : null; const age = r ? Math.floor((now - state.at) / MIN) : 0;
+        return {
+          id: l.id, name: c.name, ...people(c), paused: Boolean(l.paused), limits: { ...LIMITS, ...(l.limits || {}) }, lastReport: state?.at || null, live: Boolean(r),
+          siteOk: K[l.id] ? K[l.id].fails === 0 : null, open: r?.open ?? null, today: r?.today ?? null, bookings: r?.bookings?.length ?? null,
+          till: r?.till ? !(r.till.taking && r.till.off > 0) : null, phones: r?.phones ?? null, printers: r?.printers ?? null, calls: r?.calls ? { today: r.calls.today, answered: r.calls.answered } : null, pausedTo: r?.flow?.pausedTo > now ? r.flow.pausedTo : 0, ordersOff: r?.flow?.off ?? false,
+          orders: r ? [...(r.orders || []).map((o) => ({ id: o.id, mode: o.mode, stage: 'new', since: state.seen?.[o.id] ?? state.at })),
+            ...(r.active || []).map((o) => ({ ...o, late: o.late === null ? null : o.late + age }))] : [],
+          sendsActive: Boolean(r?.active),
+          level: levelOf({ state, alerts: open.filter((a) => a.clientId === l.id), paused: l.paused }),
+        };
+      }).sort((a, b) => a.name.localeCompare(b.name)),
+      alerts: open.map((a) => ({ id: a.id, clientId: a.clientId, client: C[a.clientId].name, ...people(C[a.clientId]), level: a.level, title: a.title, detail: a.detail, at: Date.parse(a.createdAt), seen: isSeen(a, S[a.id]), who: S[a.id]?.who || '', seenAt: S[a.id]?.at || null }))
+        .sort((a, b) => Number(a.seen) - Number(b.seen) || rank[a.level] - rank[b.level] || a.at - b.at),
+      history: as.filter((a) => a.resolvedAt && C[a.clientId]).slice(0, 40).map((a) => ({ id: a.id, clientId: a.clientId, client: C[a.clientId].name, level: a.level, title: a.title, at: Date.parse(a.createdAt), solvedAt: Date.parse(a.resolvedAt), who: a.who || '', seenAt: a.seenAt || null })),
+    };
   }
 
   /* ---------- the sweep ---------- */
@@ -267,10 +300,10 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
       if (!l) return res.status(404).json({ error: 'This restaurant is not connected.' });
       const b = req.body || {};
       if (b.url !== undefined) { const url = siteUrl(b.url); if (!url) return res.status(400).json({ error: 'Check the website address.' }); l.url = url; }
-      l.limits = { orderMin: limit(b.orderMin, l.limits?.orderMin ?? LIMITS.orderMin), bookingMin: limit(b.bookingMin, l.limits?.bookingMin ?? LIMITS.bookingMin) };
+      l.limits = { orderMin: limit(b.orderMin, l.limits?.orderMin ?? LIMITS.orderMin), bookingMin: limit(b.bookingMin, l.limits?.bookingMin ?? LIMITS.bookingMin), lateMin: limit(b.lateMin, l.limits?.lateMin ?? LIMITS.lateMin) };
       if (b.paused !== undefined) l.paused = b.paused === true;
       await links.put(l);
-      await log('monitor.settings', { ip: req.ip, ref: l.id, detail: `Orders ${l.limits.orderMin} min, bookings ${l.limits.bookingMin} min${l.paused ? ', paused' : ''}` });
+      await log('monitor.settings', { ip: req.ip, ref: l.id, detail: `Orders ${l.limits.orderMin} min, bookings ${l.limits.bookingMin} min, late ${l.limits.lateMin} min${l.paused ? ', paused' : ''}` });
       res.json({ ok: true });
     } catch (e) { next(e); }
   });
@@ -283,5 +316,5 @@ export function mountMonitorRoutes(app, { requireAdmin, log }) {
     } catch (e) { next(e); }
   });
 
-  return { startWhenLive, sweep, openAlerts, acknowledge, events };
+  return { startWhenLive, sweep, openAlerts, board, acknowledge, events };
 }

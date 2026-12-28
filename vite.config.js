@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         admin: resolve(import.meta.dirname, 'admin.html'),
+        monitor: resolve(import.meta.dirname, 'monitor.html'),
         agreement: resolve(import.meta.dirname, 'agreement.html'),
       },
     },
